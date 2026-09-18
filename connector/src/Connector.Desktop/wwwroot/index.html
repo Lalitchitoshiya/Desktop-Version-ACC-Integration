@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ACC Water Connector — Desktop</title>
+<link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="dashboard.js" defer></script>
+</head>
+<body>
+<header><h1>ACC Water Connector</h1><span class="tag">Desktop · Phase 2</span></header>
+<main>
+<section class="card">
+<h2>Local network inspection</h2>
+<p>Export a network using the WS Pro desktop toolbar action, or select an existing export.</p>
+<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Autodesk connection is available below for read-only access checks.</p>
+<button id="choose" class="btn primary">Select CSV / INP export</button>
+<p id="status" role="status" aria-live="polite">Ready to receive an export from WS Pro.</p>
+</section>
+<section class="card" id="summary" hidden>
+<h2 id="network"></h2>
+<div class="meta-chips"><span class="chip" id="nodes"></span><span class="chip" id="links"></span><span class="chip" id="size"></span></div>
+<dl><dt>Inspection</dt><dd id="state"></dd><dt>Source</dt><dd id="source"></dd><dt>Request</dt><dd id="request"></dd><dt>SHA-256</dt><dd id="hash"></dd></dl>
+<button id="open-upload" class="btn primary">Upload to ACC...</button><div id="preparation-home"></div><div id="preparation-controls"><h3>Prepare publication</h3><button id="prepare-package" class="btn primary">Prepare for ACC</button> <button id="cancel-preparation" class="btn" disabled>Cancel preparation</button><p id="preparation-status" role="status" aria-live="polite"></p><div id="preparation-result"></div></div><h3>Coverage and warnings</h3><ul id="warnings"></ul>
+<p class="muted">Counts describe recognized elements. This is not proof of complete model fidelity, units, or simulation readiness.</p>
+</section>
+<section class="card">
+<h2>Recent local inspections</h2>
+<table><thead><tr><th>Network</th><th>Received</th><th>Result</th><th></th></tr></thead><tbody id="history"></tbody></table>
+<p id="empty" class="muted">No exports received yet.</p>
+</section>
+<div id="autodesk-home"></div><section class="card" id="autodesk">
+<h2>Choose ACC destination</h2>
+<p class="muted">Connect an APS desktop/public-client app to browse ACC. Publishing requires extra Autodesk consent and destination confirmation. Download is not enabled yet. Local inspection works without signing in.</p>
+<details><summary>Account connection settings</summary>
+<label class="setting">APS Client ID <input id="client-id" autocomplete="off" maxlength="256" placeholder="Public-client app ID — no secret"></label>
+<label class="setting">Registered callback URL <input id="redirect-uri" autocomplete="off" value="http://localhost:49157/oauth/callback"></label>
+<button id="save-autodesk" class="btn" data-working>Save settings</button>
+<p class="muted">Register this exact URL in your APS app. Do not enter a client secret. Your ACC administrator may need to provision the app.</p>
+</details>
+<div class="row-flex cloud-actions">
+<button id="connect-autodesk" class="btn primary" data-working>Connect Autodesk</button>
+<button id="cancel-autodesk" class="btn" disabled>Cancel</button>
+<button id="disconnect-autodesk" class="btn" data-working disabled>Disconnect locally</button>
+<button id="enable-publishing" class="btn" data-working>Enable publishing</button><button id="load-hubs" class="btn" data-working disabled>Load ACC accounts</button>
+</div>
+<p id="account-name">No Autodesk account connected</p>
+<p id="autodesk-message" role="status" aria-live="polite">Save your app settings to begin.</p>
+<div class="row-flex cloud-actions">
+<label>ACC account <select id="cloud-hub"></select></label>
+<label>Project <select id="cloud-project"></select></label>
+<label>Top folder <select id="cloud-folder"></select></label>
+</div>
+<h3>Publish the selected prepared inspection</h3><label>Publication name <input id="publication-name" maxlength="80" placeholder="Stable model name"></label><p class="muted">Reuse this name in the same folder to add versions. Review the local preparation warnings first. A confirmation will show the destination and affected files.</p><button id="publish-package" class="btn primary" data-working disabled>Publish / Resume to this folder</button> <button id="translation-status" class="btn" data-working>Check translation</button><p id="publication-prerequisites" role="status" aria-live="polite"></p><div id="publication-result" aria-live="polite"></div><p id="cloud-warnings" class="warning" role="status"></p><p id="cloud-selection"></p>
+<table><thead><tr><th>Name</th><th>Type</th><th></th></tr></thead><tbody id="cloud-contents"></tbody></table>
+</section>
+
+</main>
+<dialog id="upload-dialog" aria-labelledby="upload-title">
+<div class="upload-heading"><div><h2 id="upload-title" tabindex="-1">Upload model to ACC</h2><p>Choose where to save this model. Preparation runs locally before you publish.</p></div><button id="close-upload" class="btn">Close</button></div>
+<h3 id="upload-model"></h3><p id="upload-counts"></p><p id="upload-queue" role="status"></p>
+<p id="upload-preparation-summary" role="status">Checking local preparation...</p><div id="upload-destination"></div><details id="upload-validation"><summary>Model preparation and warnings</summary><ul id="upload-source-warnings"></ul><div id="upload-preparation"></div></details>
+</dialog>
+</body>
+</html>

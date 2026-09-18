@@ -1,0 +1,11 @@
+# Generated .NET files (existing tracked artifacts are not removed by this rule)
+[Bb]in/
+[Oo]bj/
+*.user
+
+# Local verification output and credentials
+/artifacts/
+.aps-refresh-token
+session.json
+Thumbs.db
+.DS_Store

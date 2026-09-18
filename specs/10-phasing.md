@@ -1,7 +1,37 @@
 # 10 — Phasing
 
-Status: Draft v1
+Status: Desktop Phase 1 implemented; Phase 2A sign-in confirmed; Phase 2B1 local preparation implemented. Cloud publication remains pending.
 Depends on: [00-overview.md](00-overview.md)
+
+## Active desktop implementation sequence
+
+Confirmed repository: `D:\ACC integration for desktop version`. The user selected C#/.NET/WPF with WebView2 inside a standalone application. The desktop milestone below supersedes historical phase/deployment assumptions later in this document.
+
+| Phase | Scope | Exit criteria |
+|---|---|---|
+| Desktop 1 — Local foundation | Shared parser, WPF/WebView2 shell, restricted session storage, protected loopback bridge, streamed Ruby export and inspection results. No Autodesk sign-in or cloud transfer. | Builds and local integration/UI/lifecycle checks pass; real WS Pro acceptance recorded separately. |
+| Desktop 2 — Autodesk access and publication | Account setup, accessible project/model selection, stable source-item lineage, recoverable source/companion upload and Viewer. | Supported public-client API access and cloud recovery/fidelity evidence. No client secrets embedded in the app. |
+| Desktop 3 — Retrieval and import | Select exact source version, download, confirm WS Pro target, correlate Ruby import and report omissions/errors. | Correct version/target routing and validated supported properties. |
+| Desktop 4 — Shared collaboration | Validate/implement shared catalogue, permission, approval, checkout and audit mechanisms. | Independent desktop discovery, permission enforcement and concurrent-action tests. Any scope exclusion needs an explicit decision. |
+| Desktop 5 — Distribution and migration | Signed installer, prerequisites, support matrix, upgrades, server-data migration rehearsal and rollback. | Clean-machine acceptance and verified historical mappings before separate server retirement. |
+
+Autodesk/API and shared-state feasibility can be investigated alongside local development. Existing collaboration requirements remain; separate local databases cannot substitute for shared authority. Local JSON receipts are an initial inspection store, not the future cloud-operation journal. Phase 1's 64 MiB guard does not establish the inherited 2 GB target.
+
+See [desktop requirements](15-desktop-application.md), [acceptance evidence](16-desktop-acceptance.md) and [build/run guide](../connector/src/Connector.Desktop/README.md).
+
+## Pending queue and next steps (2026-09-17)
+
+- [ ] Configure the WS Pro custom toolbar button **Inspect in Desktop** for `export_to_desktop.rb`. Deferred by the user; direct script execution remains available for testing.
+- [ ] Complete Phase 1 manual verification: confirm the displayed network name, recognized node/link counts and warnings against the WS Pro source, then restart the connector and check the saved inspection.
+- [x] Replace the Ruby console's non-ASCII dash with console-safe text to avoid the reported encoding display issue.
+- [ ] Begin Desktop Phase 2 with Autodesk public-client access validation, followed by project/folder/model selection, stable source-version publication, companion generation and explicit progress/recovery results. Live ACC operations still require authorization even though sign-in was deferred for Phase 1.
+
+User-reported evidence: direct Ruby execution returned `LOCAL INSPECTION: Inspected`, 39 exported rows, request `bba5c222-4801-48fc-ad77-b8092933f644`. This confirms the reported local receive/inspection path; source-count agreement, full fidelity, toolbar setup and cloud publication have not been established by that message.
+
+## Historical feature roadmap
+
+The earlier six phases below retain functional planning context; their server/MVP labels do not describe the current local desktop milestone.
+
 
 Six phases, single-tool-first: prove core version control + workflow on InfoWorks WS Pro alone before adding tools, breadth, or visualization depth.
 
@@ -72,3 +102,21 @@ Modules: [14-cad-visualization.md](14-cad-visualization.md)
 
 - Architecture these phases build against: [08-architecture.md](08-architecture.md)
 - Acceptance criteria per module live in each module spec, not here — this doc sequences, it doesn't define done-ness.
+
+## Desktop Phase 2 increments (2026-09-17)
+
+- [x] 2A: Public-client PKCE, encrypted token storage and read-only ACC discovery implemented; user screenshot confirms live sign-in after UserInfo endpoint correction.
+- [ ] Verify live ACC project/folder visibility and select the intended test destination.
+- [x] 2B1: Local **Prepare for ACC** packages, source checksum verification, geometry coverage blockers, manifest, progress/cancellation and saved reports. 18 preparation checks, 23 bridge checks and WPF preparation smoke pass.
+- [ ] Manually prepare the real WS Pro export and review counts, supported properties, units/CRS and any blockers.
+- [ ] 2B2: Write-scope authorization, explicit destination confirmation, stable ACC item lineage, source/companion version association, journalled transfer/reconciliation and translation validation.
+- [ ] Desktop 3: Exact-version retrieval and explicit WS Pro target/import verification.
+
+[Preparation requirements](17-desktop-publication-preparation.md) define this increment. Phase 2 as a whole is not complete. Toolbar configuration remains queued.
+### Desktop 2B2 implementation (2026-09-17)
+
+Direct source/viewable/publication-record transfer, explicit write consent and native confirmation, stable named item versions, durable journals, conservative commit reconciliation, progress/cancellation/resume and SVF2 v4 translation submission/status are implemented. See [publication specification](18-desktop-acc-publication.md). Automated checks pass; the earlier live publication/fidelity exit gate remains open. Embedded Viewer and multi-desktop concurrency remain subsequent work.
+
+### Desktop upload destination popup (2026-09-18)
+
+Implemented the streamlined WS Pro export -> automatic local preparation -> modal ACC destination selection -> confirmed Publish workflow. Incoming exports queue without replacing the active model, startup receipts are replayed, and existing prepared packages are reused. WPF popup checks and visual review pass. Manual toolbar setup and live end-to-end ACC publication remain pending. See [popup requirements](19-desktop-upload-popup.md).

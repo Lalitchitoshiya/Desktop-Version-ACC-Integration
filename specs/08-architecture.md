@@ -3,6 +3,11 @@
 Status: Draft v1
 Depends on: [00-overview.md](00-overview.md)
 
+## Desktop Phase 1 applicability
+
+C#/.NET/WPF and WebView2 are confirmed. `Connector.Desktop` owns the window and bundled dashboard; `Connector.Desktop.Bridge` receives authenticated loopback exports; `Connector.Core` supplies shared metadata extraction. The old server and PostgreSQL are not started for local inspection. Cloud authentication, translation, shared authority and installer packaging remain later work. This section supersedes the historical deployment diagram below for Phase 1. See [15](15-desktop-application.md) and [16](16-desktop-acceptance.md).
+
+
 ## Components
 
 ```

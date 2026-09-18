@@ -1,5 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Connector.Api/Connector.Api.csproj" />
+    <Project Path="src/Connector.Core/Connector.Core.csproj" />
+    <Project Path="src/Connector.Autodesk/Connector.Autodesk.csproj" />
+    <Project Path="src/Connector.Desktop.Bridge/Connector.Desktop.Bridge.csproj" />
+    <Project Path="src/Connector.Desktop/Connector.Desktop.csproj" />
   </Folder>
+  <Folder Name="/tests/"><Project Path="tests/Connector.Desktop.Checks/Connector.Desktop.Checks.csproj" /></Folder>
 </Solution>

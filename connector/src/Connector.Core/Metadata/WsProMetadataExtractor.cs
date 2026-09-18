@@ -12,7 +12,7 @@ namespace Connector.Api.Metadata;
 /// Table mapping validated against a real WS Pro 2026.3 export of EPANET Net3
 /// (specs/13-metadata-schema.md spike, closed 2026-08-13). WS Pro naming vs EPANET:
 ///   wn_node        → junction        wn_reservoir → tank (storage)
-///   wn_fixed_head  → reservoir       wn_pipe/wn_pump/wn_valve* → links
+///   wn_fixed_head  → reservoir       wn_pipe/wn_pst/wn_valve* → links
 /// </summary>
 public class WsProMetadataExtractor : IMetadataExtractor
 {
@@ -31,7 +31,7 @@ public class WsProMetadataExtractor : IMetadataExtractor
     private static readonly Dictionary<string, string> LinkTables = new()
     {
         ["wn_pipe"] = "pipe",
-        ["wn_pump"] = "pump",
+        // wn_pump contains reusable pump curves, not spatial links. wn_pst is the station link.
         ["wn_valve"] = "valve",
         ["wn_float_valve"] = "floatValve",
         ["wn_non_return_valve"] = "nonReturnValve",
@@ -155,8 +155,8 @@ public class WsProMetadataExtractor : IMetadataExtractor
                     else meta.AttributeSummary.Pipe.Materials[material] =
                         meta.AttributeSummary.Pipe.Materials.GetValueOrDefault(material) + 1;
                 }
-                else if (linkType == "pump") meta.AttributeSummary.Pump.Count++;
-                else if (linkType is "valve" or "floatValve" or "nonReturnValve" or "pst")
+                else if (linkType == "pst") meta.AttributeSummary.Pump.Count++;
+                else if (linkType is "valve" or "floatValve" or "nonReturnValve")
                 {
                     meta.AttributeSummary.Valve.Count++;
                     meta.AttributeSummary.Valve.ByType[linkType!] =
