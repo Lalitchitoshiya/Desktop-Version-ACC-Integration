@@ -1,6 +1,6 @@
 # 10 — Phasing
 
-Status: Desktop Phase 1 implemented; Phase 2A sign-in confirmed; Phase 2B1 local preparation implemented. Cloud publication remains pending.
+Status (2026-09-21): Desktop Phases 1-2 implemented; live publication acceptance tracked separately. Desktop Phase 3 Steps 1-2 complete for local retrieval handoff; cloud retrieval/import implementation pending.
 Depends on: [00-overview.md](00-overview.md)
 
 ## Active desktop implementation sequence
@@ -27,6 +27,22 @@ See [desktop requirements](15-desktop-application.md), [acceptance evidence](16-
 - [ ] Begin Desktop Phase 2 with Autodesk public-client access validation, followed by project/folder/model selection, stable source-version publication, companion generation and explicit progress/recovery results. Live ACC operations still require authorization even though sign-in was deferred for Phase 1.
 
 User-reported evidence: direct Ruby execution returned `LOCAL INSPECTION: Inspected`, 39 exported rows, request `bba5c222-4801-48fc-ad77-b8092933f644`. This confirms the reported local receive/inspection path; source-count agreement, full fidelity, toolbar setup and cloud publication have not been established by that message.
+
+## Desktop Phase 3 plan (2026-09-21)
+
+See [ACC retrieval and WS Pro import specification](20-desktop-acc-retrieval-import.md). This plan governs Desktop Phase 3; historical feature phases below remain backlog context.
+
+- [x] Step 1: Define scope, exact-version contract, CSV support boundary, target safety, failure recovery and acceptance.
+- [x] Step 2: Connect the Ruby load action to the authenticated desktop bridge (handoff only; live WS Pro acceptance pending).
+- [ ] Step 3: Add ACC publication/version selection.
+- [ ] Step 4: Download and validate the exact source.
+- [ ] Step 5: Confirm and recheck the empty WS Pro target.
+- [ ] Step 6: Implement typed, transaction-based CSV import.
+- [ ] Step 7: Verify imported records and report complete/partial/failed/unknown outcomes.
+- [ ] Step 8: Complete automated and live WS Pro acceptance.
+- [ ] Separate increment: INP mappings and semantic validation.
+
+First increment supports validated desktop-published CSV packages. Unsupported populated engineering fields block import. open_from_acc.rb now uses the desktop handoff; it performs no source download or model import until later steps are implemented.
 
 ## Historical feature roadmap
 

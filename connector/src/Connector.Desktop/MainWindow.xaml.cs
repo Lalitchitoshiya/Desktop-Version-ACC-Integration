@@ -15,15 +15,19 @@ public partial class MainWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private readonly AutodeskPanel autodesk;
     private readonly PreparationPanel preparation;
+    private readonly RetrievalInbox retrievals;
+    private readonly Dictionary<Guid, RetrievalReceipt> pendingRetrievals = [];
     private bool ready;
     private bool selecting;
     private readonly Dictionary<Guid, ExportReceipt> pendingUploads = [];
 
-    public MainWindow(LocalWorkspace workspace, ExportInbox inbox)
+    public MainWindow(LocalWorkspace workspace, ExportInbox inbox, RetrievalInbox? retrievals = null)
     {
         InitializeComponent();
         this.workspace = workspace;
         this.inbox = inbox;
+        this.retrievals = retrievals ?? new RetrievalInbox(workspace);
+        this.retrievals.Received += OnRetrieval;
         autodesk = new AutodeskPanel(workspace, SendCloud, lifetime.Token);
         preparation = new(new PublicationPreparation(workspace, inbox), SendCloud, lifetime.Token);
         inbox.Received += OnReceived;
@@ -34,6 +38,7 @@ public partial class MainWindow : Window
             lifetime.Cancel();
             autodesk.Dispose();
             inbox.Received -= OnReceived;
+            this.retrievals.Received -= OnRetrieval;
             Browser.Dispose();
         };
     }
@@ -85,6 +90,19 @@ public partial class MainWindow : Window
                 await autodesk.InitializeAsync();
                 foreach (var pending in pendingUploads.Values) SendCloud(new { type = "upload-request", receipt = pending });
                 pendingUploads.Clear();
+                foreach (var pending in pendingRetrievals.Values) SendCloud(new { type = "retrieval-request", receipt = pending });
+                pendingRetrievals.Clear();
+            }
+            else if (message.StartsWith("cancel-retrieval:", StringComparison.Ordinal) &&
+                     Guid.TryParse(message["cancel-retrieval:".Length..], out var retrievalId))
+            {
+                try
+                {
+                    await retrievals.CancelAsync(retrievalId, lifetime.Token);
+                    SendCloud(new { type = "retrieval-cancelled", requestId = retrievalId });
+                }
+                catch (Exception e) when (e is IOException or ExportRejectedException or UnauthorizedAccessException)
+                { SendCloud(new { type = "retrieval-error", requestId = retrievalId, message = "Could not save cancellation. Retry or close the connector; no import is enabled." }); }
             }
             else if (message.StartsWith("prepare-package:", StringComparison.Ordinal) || message.StartsWith("get-preparation:", StringComparison.Ordinal) || message == "cancel-preparation")
             {
@@ -129,6 +147,16 @@ public partial class MainWindow : Window
         Activate();
     });
 
+    private void OnRetrieval(RetrievalReceipt receipt) => Dispatcher.BeginInvoke(() =>
+    {
+        if (lifetime.IsCancellationRequested) return;
+        if (ready) SendCloud(new { type = "retrieval-request", receipt });
+        else pendingRetrievals[receipt.Intent.RequestId] = receipt;
+        if (!IsLoaded) return;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    });
     private void Send(ExportReceipt receipt)
     {
         if (ready) Browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "receipt", receipt }, ExportInbox.Json));

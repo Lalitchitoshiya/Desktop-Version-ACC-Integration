@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ACC Water Connector — Desktop</title>
-<link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="dashboard.js" defer></script>
+<link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="retrieval.js" defer></script><script src="dashboard.js" defer></script>
 </head>
 <body>
 <header><h1>ACC Water Connector</h1><span class="tag">Desktop · Phase 2</span></header>
@@ -59,6 +59,15 @@
 <div class="upload-heading"><div><h2 id="upload-title" tabindex="-1">Upload model to ACC</h2><p>Choose where to save this model. Preparation runs locally before you publish.</p></div><button id="close-upload" class="btn">Close</button></div>
 <h3 id="upload-model"></h3><p id="upload-counts"></p><p id="upload-queue" role="status"></p>
 <p id="upload-preparation-summary" role="status">Checking local preparation...</p><div id="upload-destination"></div><details id="upload-validation"><summary>Model preparation and warnings</summary><ul id="upload-source-warnings"></ul><div id="upload-preparation"></div></details>
+</dialog>
+<dialog id="retrieval-dialog" aria-labelledby="retrieval-title">
+<h2 id="retrieval-title" tabindex="-1">Load from ACC</h2>
+<p>Target network: <strong id="retrieval-target"></strong></p>
+<p id="retrieval-owner"></p><p>Request: <span id="retrieval-request"></span></p>
+<p id="retrieval-status" role="status" aria-live="polite"></p>
+<button class="btn" disabled>Select ACC model (next step)</button>
+<button class="btn" disabled>Import into WS Pro (not available)</button>
+<button id="close-retrieval" class="btn">Close request</button>
 </dialog>
 </body>
 </html>

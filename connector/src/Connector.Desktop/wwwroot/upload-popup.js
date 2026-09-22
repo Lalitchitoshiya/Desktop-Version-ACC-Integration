@@ -17,7 +17,7 @@ function uploadState() {
   }
 }
 function openUpload(receipt) {
-  if (uploadDialog.open) {
+  if (uploadDialog.open || document.getElementById("retrieval-dialog").open) {
     if (activeUpload?.intent.requestId !== receipt.intent.requestId &&
         !uploadQueue.some(item => item.intent.requestId === receipt.intent.requestId)) uploadQueue.push(receipt);
     uploadState(); return;
@@ -57,6 +57,10 @@ document.getElementById('open-upload').onclick = () => { if (selectedReceipt) op
 document.getElementById('close-upload').onclick = closeUpload;
 uploadDialog.addEventListener('cancel', event => { event.preventDefault(); closeUpload(); });
 window.addEventListener('upload-state', uploadState);
+window.addEventListener('retrieval-closed', () => {
+  if (!uploadDialog.open && !document.getElementById('retrieval-dialog').open && uploadQueue.length)
+    openUpload(uploadQueue.shift());
+});
 window.chrome.webview.addEventListener('message', event => {
   const data = event.data;
   if (uploadDialog.open && data.requestId === activeUpload?.intent.requestId) {

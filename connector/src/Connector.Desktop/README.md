@@ -111,3 +111,9 @@ If interrupted, keep the same prepared package, publication name, destination an
 After restart, reselect the saved inspection, its existing preparation report, destination and publication name, then Publish / Resume to recover the result and enable translation status checks. If translation submission failed after publication, resume the published package to retry submission. Cloud versions survive cancellation; there is no automatic cloud rollback or unreferenced-storage cleanup.
 
 Concurrent publication by several desktops is not serialized. Shared approvals/checkouts, independent model catalogue, embedded Viewer, import and full fidelity checks remain later work. See [publication specification](../../../specs/18-desktop-acc-publication.md).
+## Load from ACC - Phase 3 Step 2
+Run plugins/infoworks-wspro/open_from_acc.rb inside WS Pro with a target network open. The script starts/reuses this desktop executable (ACC_DESKTOP_EXE can override its path), verifies handoff capability and registers an invocation-specific retrieval request. A Load from ACC popup opens automatically, or queues behind the active upload/retrieval popup.
+
+This step only proves local handoff. Model selection, downloading, target identity/emptiness verification and import are not available. Both cloud selection and import controls are disabled. The script does not change any network data. Close request persists cancellation; rerun Ruby to start a new request. No old server at localhost:5000 is used.
+
+Local receipts live under retrievals/ in the restricted workspace; they contain no Autodesk tokens and never authorize import on restart. Tests: run Connector.Desktop.Checks with --retrieval <evidence-directory> for 16 protocol checks; --ui includes retrieval popup and upload regression checks. Real embedded WS Pro script execution remains a manual acceptance check. See specs/20-desktop-acc-retrieval-import.md for the remaining steps.

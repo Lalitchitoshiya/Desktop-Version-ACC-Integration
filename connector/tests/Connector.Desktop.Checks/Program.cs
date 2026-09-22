@@ -6,6 +6,11 @@ using System.Text;
 using System.Text.Json;
 using Connector.Desktop.Bridge;
 
+if (args.Length == 2 && args[0] == "--retrieval")
+{
+    await RetrievalChecks.RunAsync(args[1]);
+    return;
+}
 if (args.Length == 2 && args[0] == "--autodesk")
 {
     await AutodeskChecks.RunAsync(args[1]);

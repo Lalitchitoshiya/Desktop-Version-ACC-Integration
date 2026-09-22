@@ -11,9 +11,10 @@ namespace Connector.Desktop.Bridge;
 
 public sealed record BridgeSession(string Url, string Token, int ProcessId, int WindowsSessionId);
 
-public sealed class DesktopBridge(LocalWorkspace workspace, ExportInbox inbox) : IAsyncDisposable
+public sealed class DesktopBridge(LocalWorkspace workspace, ExportInbox inbox, RetrievalInbox? retrievals = null) : IAsyncDisposable
 {
     private WebApplication? app;
+    public RetrievalInbox Retrievals { get; } = retrievals ?? new RetrievalInbox(workspace);
     public BridgeSession Session { get; private set; } = null!;
     public event Action? ActivateRequested;
 
@@ -50,7 +51,7 @@ public sealed class DesktopBridge(LocalWorkspace workspace, ExportInbox inbox) :
             catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
             catch (IOException) { await Error(context, 500, "storage_error", "Check local disk space and retry the same request."); }
         });
-        app.MapGet("/desktop/v1/capabilities", () => Results.Json(new { localInspection = true, accConnected = false, maxBytes = ExportInbox.MaxBytes }));
+        app.MapGet("/desktop/v1/capabilities", () => Results.Json(new { localInspection = true, retrievalHandoff = true, retrievalImport = false, accConnected = false, maxBytes = ExportInbox.MaxBytes }));
         app.MapPost("/desktop/v1/activate", () => { ActivateRequested?.Invoke(); return Results.NoContent(); });
         app.MapPost("/desktop/v1/exports/{id:guid}", async (Guid id, HttpContext context) =>
         {
@@ -72,6 +73,33 @@ public sealed class DesktopBridge(LocalWorkspace workspace, ExportInbox inbox) :
                 ? Results.Json(new { error = "not_found", message = "No completed local inspection for this request.", details = new { } }, statusCode: 404)
                 : Results.Json(receipt, ExportInbox.Json);
         });
+        app.MapPost("/desktop/v1/retrievals/{id:guid}", async (Guid id, HttpContext context) =>
+        {
+            if (context.Request.ContentType?.Split(';')[0].Trim() != "application/json")
+                throw new ExportRejectedException(415, "unsupported_content_type", "Send application/json.");
+            using var body = new MemoryStream();
+            var buffer = new byte[4096];
+            int read;
+            while ((read = await context.Request.Body.ReadAsync(buffer, context.RequestAborted)) != 0)
+            {
+                if (body.Length + read > RetrievalInbox.MaxIntentBytes)
+                    throw new ExportRejectedException(413, "intent_too_large", "Retrieval intent exceeds 16 KiB.");
+                body.Write(buffer, 0, read);
+            }
+            RetrievalIntent intent;
+            try
+            {
+                intent = JsonSerializer.Deserialize<RetrievalIntent>(body.ToArray(), ExportInbox.Json)
+                    ?? throw new JsonException();
+            }
+            catch (JsonException) { throw new ExportRejectedException(400, "invalid_json", "Invalid retrieval intent JSON."); }
+            if (intent.RequestId != id)
+                throw new ExportRejectedException(400, "invalid_retrieval", "Request ID differs from route.");
+            return Results.Json(await Retrievals.RegisterAsync(intent, context.RequestAborted), ExportInbox.Json);
+        });
+        app.MapGet("/desktop/v1/retrievals/{id:guid}", async (Guid id, HttpContext context) =>
+            Results.Json(await Retrievals.FindAsync(id, context.Request.Headers["X-Client-Instance"].ToString(),
+                context.RequestAborted), ExportInbox.Json));
         await app.StartAsync();
         Session = new BridgeSession(app.Urls.Single(), token, Environment.ProcessId,
             System.Diagnostics.Process.GetCurrentProcess().SessionId);

@@ -23,10 +23,11 @@ internal static class DesktopUiChecks
                 {
                     var workspace = new LocalWorkspace(Path.Combine(evidence, "private"));
                     var inbox = new ExportInbox(workspace);
+                    var retrievals = new RetrievalInbox(workspace);
                     const string csv = "## table=wn_node\ntable,node_id,x,y\nwn_node,N1,0,0\nwn_node,N2,10,20\n## table=wn_pipe\ntable,us_node_id,ds_node_id,length,diameter\nwn_pipe,N1,N2,22,100\n";
                     using (var historical = new MemoryStream(Encoding.UTF8.GetBytes(csv)))
                         await inbox.ReceiveAsync(new ExportIntent(Guid.NewGuid(), "History fixture", "fixture", "ui-test", "network.csv"), historical, default);
-                    window = new MainWindow(workspace, inbox);
+                    window = new MainWindow(workspace, inbox, retrievals);
                     application.MainWindow = window;
                     window.Show();
                     var browser = (WebView2)window.FindName("Browser");
@@ -107,16 +108,48 @@ internal static class DesktopUiChecks
                     await browser.ExecuteScriptAsync("document.getElementById('publish-package').scrollIntoView({block:'center'}); document.querySelector('#autodesk details').open = false");
                     await using (var publicationScreenshot = File.Create(Path.Combine(evidence, "publication-panel.png")))
                         await browser.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, publicationScreenshot);
+                    window.WindowState = WindowState.Minimized;
+                    var retrieval = new RetrievalIntent(Guid.NewGuid(), "ui-owner", Environment.ProcessId,
+                        System.Diagnostics.Process.GetCurrentProcess().SessionId, "Target <script>probe</script>", "target-1", "fixture");
+                    await retrievals.RegisterAsync(retrieval, default);
+                    await retrievals.RegisterAsync(retrieval, default);
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('retrieval-dialog').open && document.getElementById('retrieval-target').textContent === 'Target <script>probe</script>'") == "true");
+                    if (window.WindowState == WindowState.Minimized ||
+                        await browser.ExecuteScriptAsync("document.getElementById('retrieval-target').children.length === 0 && document.querySelectorAll('#retrieval-dialog button:disabled').length === 2") != "true")
+                        throw new Exception("Retrieval must restore the window, render safe text and disable future operations.");
+                    var queuedRetrieval = retrieval with { RequestId = Guid.NewGuid(), NetworkName = "Second target" };
+                    await retrievals.RegisterAsync(queuedRetrieval, default);
+                    using (var duringRetrieval = new MemoryStream(Encoding.UTF8.GetBytes(csv)))
+                        await inbox.ReceiveAsync(new ExportIntent(Guid.NewGuid(), "Queued upload", "fixture", "ui-test", "network.csv"), duringRetrieval, default);
+                    await Task.Delay(200);
+                    if (await browser.ExecuteScriptAsync("document.getElementById('retrieval-target').textContent === 'Target <script>probe</script>' && !document.getElementById('upload-dialog').open") != "true")
+                        throw new Exception("Another request replaced the active retrieval.");
+                    await using (var retrievalImage = File.Create(Path.Combine(evidence, "retrieval-handoff.png")))
+                        await browser.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png, retrievalImage);
+                    await browser.ExecuteScriptAsync("document.getElementById('close-retrieval').click()");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('retrieval-dialog').open && document.getElementById('retrieval-target').textContent === 'Second target'") == "true");
+                    if ((await retrievals.FindAsync(retrieval.RequestId, retrieval.ClientInstanceId, default)).State != "Cancelled")
+                        throw new Exception("Closing retrieval must persist cancellation.");
+                    await browser.ExecuteScriptAsync("document.getElementById('close-retrieval').click()");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('upload-dialog').open && document.getElementById('upload-model').textContent === 'Queued upload' && !document.getElementById('close-upload').disabled") == "true");
+                    await browser.ExecuteScriptAsync("document.getElementById('close-upload').click()");
                     window.Close();
-                    window = new MainWindow(workspace, inbox);
+                    window = new MainWindow(workspace, inbox, retrievals);
                     application.MainWindow = window;
                     using (var earlySource = new MemoryStream(Encoding.UTF8.GetBytes(csv)))
                         await inbox.ReceiveAsync(new ExportIntent(Guid.NewGuid(), "Startup export", "fixture", "ui-test", "network.csv"), earlySource, default);
+                    var startupRetrieval = retrieval with { RequestId = Guid.NewGuid(), NetworkName = "Startup retrieval" };
+                    await retrievals.RegisterAsync(startupRetrieval, default);
                     await Task.Delay(100); // Dispatch the receipt before the WPF window is loaded.
                     window.Show();
                     browser = (WebView2)window.FindName("Browser");
                     await WaitFor(async () => browser.CoreWebView2 is not null && await browser.ExecuteScriptAsync("document.getElementById('upload-dialog')?.open && document.getElementById('upload-model').textContent === 'Startup export' && document.getElementById('preparation-result').textContent.includes('Prepared locally')") == "true");
-                    var result = "PASS: standalone WPF window; bundled HTML/JS/CSS; 2-node/1-link receipt; safe text rendering; external navigation blocked; account controls reject missing client/unsafe callback and save valid public settings without live requests; local preparation produced a package; upload popup automatic preparation, history isolation, pre-window startup receipt replay, queue deduplication, disabled-state guidance and package reuse passed; screenshots captured.";
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("!document.getElementById('close-upload').disabled") == "true");
+                    await browser.ExecuteScriptAsync("document.getElementById('close-upload').click()");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('retrieval-dialog').open && document.getElementById('retrieval-target').textContent === 'Startup retrieval'") == "true");
+                    await browser.ExecuteScriptAsync("document.getElementById('close-retrieval').click()");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("!document.getElementById('retrieval-dialog').open") == "true");
+                    var result = "PASS: standalone WPF window; bundled HTML/JS/CSS; 2-node/1-link receipt; safe text rendering; external navigation blocked; account controls reject missing client/unsafe callback and save valid public settings without live requests; local preparation produced a package; upload popup automatic preparation, history isolation, pre-window startup receipt replay, queue deduplication, disabled-state guidance and package reuse passed; retrieval handoff, minimized activation, safe target text, duplicate suppression, queued requests, cancellation, upload coexistence and startup buffering passed; screenshots captured.";
                     await File.WriteAllTextAsync(Path.Combine(evidence, "result.txt"), result);
                     Console.WriteLine(result + "\nEvidence: " + evidence);
                     exitCode = 0;
