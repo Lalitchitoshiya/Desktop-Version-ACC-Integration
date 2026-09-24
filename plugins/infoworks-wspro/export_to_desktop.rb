@@ -4,6 +4,8 @@
 require 'net/http'
 require 'uri'
 require 'json'
+require_relative 'csv_values'
+require_relative 'quiet_output'
 require 'securerandom'
 require 'fileutils'
 require 'fiddle'
@@ -35,7 +37,7 @@ module CCTechDesktopExport
     [http, token]
   end
 
-  def self.run
+  def self.run(log)
     net = WSApplication.current_network
     raise 'Open a source network in WS Pro before exporting.' if net.nil?
     name = net.model_object.name.to_s
@@ -56,7 +58,10 @@ module CCTechDesktopExport
       raise 'Build/start the desktop connector or set ACC_DESKTOP_EXE to its executable.' unless File.file?(executable)
       # Explicit [executable, argv0] prevents Ruby splitting paths at spaces.
       # Run from the application directory, independent of WS Pro's working directory.
-      Process.detach(Process.spawn([executable, executable], :chdir => File.dirname(executable)))
+      # Do not let the long-lived child retain WS Pro's temporary Script Output handles.
+      # These redirects apply to the child only; parent stdout/stderr remain untouched.
+      Process.detach(Process.spawn([executable, executable], :chdir => File.dirname(executable),
+        :in => File::NULL, :out => File::NULL, :err => File::NULL, :close_others => true))
       40.times do
         sleep 0.5
         begin
@@ -75,22 +80,21 @@ module CCTechDesktopExport
     rows = 0
     unreadable_fields = 0
     begin
-      # Preserve the existing sectioned CSV convention. This normalizes delimiters;
-      # it is not a lossless serializer for arbitrary strings or complex fields.
+      # Keep sectioned CSV and preserve arrays/structures with versioned encoded cells.
+      # Unreadable values abort export rather than silently replacing data with blanks.
       File.open(export_path, 'wb') do |file|
         net.tables.each do |table|
-          fields = table.fields.map(&:name)
+          field_info = table.fields
+          fields = field_info.map(&:name)
           file.puts "## table=#{table.name}"
           file.puts (['table'] + fields).join(',')
           net.row_object_collection(table.name).each do |row|
-            values = fields.map do |field|
-              value = begin
-                row[field]
-              rescue StandardError
-                unreadable_fields += 1
-                nil
+            values = field_info.map do |field|
+              begin
+                CCTechCsvValues.encode(field,row[field.name])
+              rescue StandardError => e
+                raise "Cannot export #{table.name}.#{field.name}: #{e.message}. This export was not sent to the desktop; any existing prepared upload belongs to an earlier request."
               end
-              value.nil? ? '' : value.to_s.gsub(',', ';').gsub(/[\r\n]/, ' ')
             end
             file.puts ([table.name] + values).join(',')
             rows += 1
@@ -125,18 +129,15 @@ module CCTechDesktopExport
       end
       raise "Desktop returned HTTP #{response.code}. Check its status and retry." unless response.code.to_i == 200
       receipt = JSON.parse(response.body)
-      puts "LOCAL INSPECTION: #{receipt['state']} - #{rows} exported rows. Request #{request_id}."
-      puts "Warning: #{unreadable_fields} field value(s) could not be read." if unreadable_fields > 0
-      puts 'Choose the ACC destination in the desktop upload popup. Preparation runs automatically; nothing is uploaded until you confirm Publish.'
+      log.puts "LOCAL INSPECTION: #{receipt['state']} - #{rows} exported rows. Request #{request_id}."
+      log.puts "Warning: #{unreadable_fields} field value(s) could not be read." if unreadable_fields > 0
+      log.puts 'Choose the ACC destination in the desktop upload popup. Preparation runs automatically; nothing is uploaded until you confirm Publish.'
     ensure
       File.delete(export_path) if File.file?(export_path)
     end
   end
 end
 
-begin
-  CCTechDesktopExport.run
-rescue StandardError => e
-  puts "DESKTOP EXPORT FAILED: #{e.message}"
-  raise
-end
+# Keep normal output out of WS Pro's embedded Script Output browser.
+log_path=File.join(ENV.fetch('LOCALAPPDATA'), 'CCTech', 'AccWaterConnectorDesktop', 'logs', 'export-to-desktop.log')
+CCTechQuietOutput.run(WSApplication,log_path) { |log| CCTechDesktopExport.run(log) }

@@ -55,3 +55,6 @@ dl { display:grid; grid-template-columns:100px 1fr; gap:8px; margin:16px 0; } dd
 #retrieval-dialog h2 { margin: 0 0 16px; }
 #retrieval-dialog p { margin: 10px 0; }
 #retrieval-dialog button { margin: 6px 6px 0 0; }
+.retrieval-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+#retrieval-dialog select { display: block; width: 100%; padding: 8px; margin-top: 5px; }
+#retrieval-dialog input { box-sizing: border-box; }

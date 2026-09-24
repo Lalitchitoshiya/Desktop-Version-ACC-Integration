@@ -1,7 +1,7 @@
 # 20 - Desktop Phase 3: ACC retrieval and WS Pro import
 
-Status: Steps 1-2 implemented for local handoff only; ACC selection/download/import and live WS Pro acceptance pending.
-Last updated: 2026-09-22
+Status: Steps 1-6 implemented with automatic scalar/structured matching, D1 pump/station/curve handling and a combined Open action. Real WS Pro acceptance and Step 7 operator reconciliation remain pending.
+Last updated: 2026-09-23
 Repository: D:\ACC integration for desktop version
 Related: [phase plan](10-phasing.md), [desktop bridge](15-desktop-application.md), [publication contract](18-desktop-acc-publication.md), [upload popup](19-desktop-upload-popup.md).
 
@@ -9,7 +9,7 @@ Related: [phase plan](10-phasing.md), [desktop bridge](15-desktop-application.md
 
 Run Load from ACC in an open WS Pro network, select an exact published source version in the desktop application, validate it, explicitly confirm the empty target, import the supported data through Ruby, and report read-back verification. No hosted connector, PostgreSQL, localhost:5000, development-user headers, direct database-file editing or embedded APS client secret.
 
-This document defines future behaviour, not an implemented capability. open_from_acc.rb now registers desktop handoff requests only; it cannot download or import yet. Upload requirements remain unchanged.
+This document defines the full target workflow. Steps 1-6 are implemented for the explicit mapping below. Ruby imports only after typed preflight, native confirmation and a durable single-use claim. Upload requirements remain unchanged.
 
 ### First increment (3A)
 - Retrieve sectioned WS Pro CSV sources published by the desktop connector under spec 18.
@@ -86,7 +86,7 @@ For each allowed field document source type/unit, destination field/type/unit, p
 
 The earlier D1 publication contains pump data. It is not automatically a valid first full-import fixture merely because publication/preparation succeeded. Start with a deliberately bounded fixture and extend coverage explicitly.
 
-## Proposed local bridge contract (not implemented)
+## Original bridge contract design (implemented route names in Step 6 below)
 
 All routes require the existing session bearer token and strict request ownership checks. JSON/status limits and polling intervals must be bounded. Do not put secrets in URLs.
 
@@ -139,7 +139,7 @@ Automated tests use synthetic cloud responses and isolated workspaces; Ruby prot
 
 Manual acceptance on WS Pro 2026.3.1:
 - Use the embedded Ruby version reported by WS Pro (the observed error trace used Ruby 2.4.0); syntax/library calls must work there. Do not assume modern standalone Ruby features.
-- Verify supported database/network identity properties, transaction semantics, target emptiness classification and row creation/type conversion in the real scripting interface before enabling writes.
+- Verify supported database/network identity properties, target emptiness classification, field types and the explicitly confirmed trial/rollback/final-commit sequence on a disposable network before real project use.
 - Publish a supported fixture to the designated ACC test folder; record the selected publication/source version IDs, source hash and expected data.
 - Run Load from ACC with connector closed, choose that version, inspect preflight, confirm a fresh empty target and verify counts/connectivity/fields after import and reopening the network.
 - Test D1 or other richer models against the declared mapping; if complex pump/control data cannot be restored, record Blocked rather than weakening acceptance.
@@ -150,10 +150,10 @@ Manual acceptance on WS Pro 2026.3.1:
 
 1. [x] Define Phase 3 specification, source policy, bridge proposal and acceptance checks (this document).
 2. [x] Add Ruby-to-desktop retrieval registration/startup and request ownership (handoff only; embedded WS Pro acceptance pending).
-3. [ ] Add ACC publication/version picker and read-only discovery.
-4. [ ] Add bounded exact-source download, integrity checks and staging.
-5. [ ] Implement target identity, comprehensive emptiness checks and explicit confirmation.
-6. [ ] Implement typed CSV preflight/import and verified transaction handling.
+3. [x] Add ACC publication/version picker and read-only discovery (live ACC acceptance pending).
+4. [x] Add bounded exact-source download, integrity checks and staging (live ACC acceptance pending).
+5. [x] Implement target identity, comprehensive exposed-table emptiness checks and explicit target acknowledgement (embedded WS Pro acceptance pending; final import approval follows preflight).
+6. [x] Implement typed CSV preflight/import, evidence, final confirmation, runtime rollback qualification and durable claim/result handling. Real WS Pro acceptance remains Step 8.
 7. [ ] Implement read-back comparison, durable outcomes and reconciliation.
 8. [ ] Complete automated/real-WS-Pro acceptance and operator documentation.
 9. [ ] Specify and implement INP expansion separately (3B).
@@ -183,3 +183,185 @@ Incoming requests are buffered until WebView readiness and queued while another 
 Verification: isolated build passed with zero warnings/errors; 16 retrieval protocol checks and 23 existing bridge checks passed. Real WPF/WebView2 checks passed for startup buffering, minimized activation, escaped target text, duplicate suppression, queueing, cancellation and upload coexistence. No live ACC calls or WS Pro writes were made. Embedded Ruby 2.4 execution and real WS Pro launch remain manual acceptance; no standalone Ruby executable was available.
 
 Manual check: close the connector, open a new empty network in WS Pro, run the updated open_from_acc.rb. Expect automatic desktop startup, a Load from ACC handoff popup naming the target, disabled selection/import controls, and a console acknowledgement explicitly stating no download/import. Close request; rerun Ruby to create a new request. If an older connector is running, close it before retrying. This is not Phase 3 completion.
+
+## Step 3 implementation (2026-09-22)
+
+The retrieval popup now browses accounts, projects, top/nested folders, connector publication records and paginated record versions through read-only APS Data Management calls. Only .publication.json items are candidates; names do not establish package validity. Version labels include version number, creation timestamp where available and exact version ID. Confirmation rechecks folder membership and exact version availability without substituting the latest version.
+
+Per-request browsing contexts are bound to the Autodesk user and application. Navigation clears the persisted selection; changing account settings or reconnecting clears browsing context. Account-list warnings remain visible but do not block accounts actually returned by Autodesk; project, folder and version listing warnings still block selection. Unlisted account IDs remain rejected. Selected receipts use PublicationSelected and contain ClientId, UserId, HubId, ProjectId, FolderId, ItemId, VersionId, ItemName, VersionNumber and CreatedAt. ImportEnabled and TargetVerified remain false. Ruby accepts HandoffOnly or PublicationSelected acknowledgements and returns immediately. This selection is the publication-record version; resolving its exact source version, package validation, approval evidence and download remain Step 4/later work.
+
+Verification: 16 picker, 16 retrieval, 34 authentication and 16 publication checks passed against synthetic endpoints. Real WPF/WebView checks passed, including selecting an older record version, ignoring stale responses, clearing selections, disabled download/import and existing upload/retrieval coexistence. Build passed without warnings/errors. No live ACC requests or WS Pro writes were made.
+
+Manual Step 3 check: run open_from_acc.rb in WS Pro, connect Autodesk if needed, load accounts, select project and folder, choose a connector publication and exact record version, then click Use selected version. Confirm the displayed exact version ID. Download/import must remain disabled. Close request cancels it; rerun Ruby for a new request. Live ACC and embedded Ruby acceptance remain pending.
+
+Step 3 correction: the connected button now reads Reconnect Autodesk and popup status always reflects account messages. Regional/account discovery warnings no longer disable returned accounts. Verified by 17 synthetic picker checks and WPF popup regression checks; live user verification remains pending.
+
+## Step 4 implementation (2026-09-22)
+
+After Use selected version, Download and validate source rechecks the current request/account and exact record selection. It resolves the selected record through project-scoped item/version endpoints, checks version-to-item and item-to-folder relationships, and obtains storage identifiers from the API, never from record-supplied URLs. The record must use schema 1.0 and conversionMethod v4, valid package/export UUIDs, unambiguous source/viewable identities and SHA-256 values, and the selected hub/project/folder. Duplicate JSON properties are rejected. Renamed, moved or cross-project associations block this increment. Source and viewable exact versions are both checked; only the CSV source bytes are downloaded. INP remains unsupported with explicit guidance.
+
+API metadata and publication JSON are bounded to 1 MiB. Source bytes stream with a 64 MiB limit, enforced on actual bytes even without a truthful Content-Length. Empty/truncated downloads, redirects, malformed records, missing versions, hash mismatch and cancellation cannot produce an accepted package. The operation has a five-minute deadline; APS calls retain their 60-second timeout. Cancel operation stops the active download; retry starts a fresh download of the same selected version, never a latest-version fallback or byte-range resume.
+
+Storage uses GET /oss/v2/buckets/{bucket}/objects/{object}/signeds3download?useCdn=false, accepting complete single-URL responses only. Supported hosts are HTTPS AWS S3 endpoints (global or regional, virtual-hosted or path-style) under amazonaws.com, without user information, fragments or non-443 ports. CDN/other hosts fail closed. The separate storage client has no APS bearer headers/cookies and follows no redirects. Reference: https://aps.autodesk.com/blog/data-management-oss-object-storage-service-migrating-direct-s3-approach and https://github.com/autodesk-platform-services/aps-directToS3 . Additional regional/CDN forms require validation before support.
+
+The restricted workspace stores downloads/<retrieval-request-id>/<download-id>/{source.csv,publication.json,manifest.json}. Each attempt writes a generated .partial directory, verifies SHA-256, then atomically renames the directory. Failed attempts clean only their own generated staging files. Interrupted application termination may leave a .partial directory, which is never recognized as a verified package. The manifest records user/client/selection, publication package identity, exact source version, hash and size; no tokens or signed URLs are persisted. Retries create distinct attempts. Receipts persist Downloaded and a download summary with importEnabled=false and targetVerified=false. Changing selection clears active download readiness; historical files are not reused. Rechecking persisted source integrity before Ruby consumption remains mandatory when that later route is implemented. No source delivery/import endpoint is exposed in Step 4.
+
+Verification: 24 synthetic download checks, 17 picker checks, 16 retrieval protocol checks and 16 publication regression checks passed. WPF/WebView checks verify selection enables download, busy controls prevent concurrent downloads, exact source identity appears on success, and import stays disabled. Build passed without warnings/errors. Live ACC downloads and embedded WS Pro execution remain manual acceptance; tests made no live cloud calls or WS Pro writes.
+
+Manual check: run open_from_acc.rb, choose D1's publication record/version, click Use selected version, then Download and validate source. Expect Downloaded and checksum verified, source version ID, byte count and SHA-256. This establishes package integrity only, not engineering field support or import readiness. D1 pump data still requires the later typed preflight. No network rows should change; Import remains disabled. Repeat with cancellation and an unsupported INP publication to verify clear blocked/cancelled status.
+## Step 5 implementation (2026-09-22)
+
+Ruby captures a baseline identity using WSApplication.current_database.guid and current_network.model_object.type/id, then enumerates current_network.table_names and row_objects(name).length. These documented API members are the chosen adapter; availability in the installed WS Pro 2026.3.1 UI requires live acceptance. No name, object_id, file path or inferred GUID fallback is accepted. Identity and table enumeration are rechecked after each snapshot. Reference: https://boards.autodesk.com/infowater/items/infoworks-ws-pro-exchange-api .
+
+Every exposed table is counted, not just nodes and pipes. Missing/unreadable counts, changed schema, duplicate names, unavailable identity or any populated table block target acknowledgement. wn_node and wn_pipe are minimum schema checks; the baseline enumeration must match each fresh enumeration. No system-default exemptions are currently validated. Populated defaults are reported as blockers until explicitly classified. Separate control objects or scenarios outside this model-network adapter are not authorized for mutation; subsequent typed preflight must block unsupported content and define any expanded target identity before writing it.
+
+The updated Ruby action stays active for up to 15 minutes, polling every 500 ms. Desktop advertises retrievalTargetCheck=true. Owner-scoped GET/POST /desktop/v1/retrievals/{id}/target-check use the existing loopback token and X-Client-Instance. POST JSON is bounded to 64 KiB; initial registration retains the 16 KiB limit. Challenges are in-memory, expire after 60 seconds and bind a random check UUID to the downloaded attempt. The first answer wins; completed/cancelled challenges cannot replay. Existing same-user trust limits still apply: this is not independent OS attestation of the Ruby process.
+
+After download, Check and confirm empty target rehashes local source bytes, requests a live snapshot and shows a native Yes/No dialog (default No) containing source model/version/hash and target database/type/ID plus table count. On Yes it obtains a second fresh snapshot and rehashes the source before persisting TargetReview. Changes, refusal, timeout or cancellation cannot authorize import. Close request cancels the request and ends Ruby polling; a completed acknowledgement also ends the handshake. Rerun Ruby for a new session after acknowledgement or the 15-minute deadline.
+
+This is deliberately a target acknowledgement, NOT final import authorization. A preflight-plan hash cannot exist until Step 6. Receipts remain Downloaded with importEnabled=false and targetVerified=false; TargetReview contains source hash/version/download ID, stable target identity, checked/expiry timestamps and a scope explicitly excluding import. The two-minute expiry bounds the historical acknowledgement; no consumer currently treats it as authority. Selection changes or cancellation clear it. It is not restored as actionable UI state after restart/account changes. Later import must perform a new live check, source-integrity check and explicit confirmation bound to the completed preflight plan as required by P3.13. Never repurpose this acknowledgement as permission to write.
+
+Verification: 28 target-policy/bridge checks, 24 download checks and 16 retrieval regression checks passed. WPF/WebView checks verify the target button enables only after download, disables while busy, displays acknowledgement and never enables Import. Normal/isolated builds pass. No standalone Ruby executable is available: embedded Ruby syntax/execution, actual identity accessors, table coverage/default classification and the native confirmation interaction remain manual acceptance. No live WS Pro data was modified.
+
+Manual Step 5 check: close the old connector; open a new empty WS Pro model network and run the updated open_from_acc.rb (keep target_inspection.rb beside it). Leave the Ruby action running. Select/download the source, click Check and confirm empty target, review the native source/target dialog and choose Yes. Expect a fresh second check and Target acknowledged, with Import still disabled. Test a nonempty network (including one with only a reservoir/valve/station/definition), a missing identity accessor and a declined confirmation; each must block or remain unacknowledged. Do not remove defaults to force a pass; record reported tables for classification. Completing target checks does not establish D1 pump-data import support.
+## Step 6 implementation (2026-09-22)
+
+Step 6 is implemented for the explicit wspro-node-pipe-v1 subset. Real WS Pro acceptance remains Step 8; this does not establish full-model restoration or simulation equivalence. The historical Step 2-5 notes above describe those earlier increments.
+
+### Source and target preflight
+
+Run engineering preflight rehashes the downloaded CSV and reports structure, counts, typed values, references, blockers and exclusions. It remains read-only. Limits are 64 MiB source, 1 MiB per line, 100,000 rows and 2,048 distinct issues. Unknown populated tables or fields block, including flags and zero values. Empty fields/sections are reported as exclusions. Missing required fields, duplicate identities, invalid/nonfinite values, nonpositive dimensions and missing endpoints block.
+
+| Table | Required fields | Destination types and comparison |
+|---|---|---|
+| wn_node | node_id; x, y, z | String identifier; finite Double coordinates/elevation; exact read-back. |
+| wn_pipe | us_node_id, ds_node_id, link_suffix; length, diameter | String identity components; positive Double dimensions; exact read-back. |
+
+No defaults, units conversion, coordinate transformation or engineering-field omissions are applied. Ruby verifies the installed field names and WSFieldInfo.data_type exactly. Different installed types require an explicit mapping revision. Pump/station/curve, reservoir, fixed-head, demand, control and other populated unsupported data still block. D1 remains an unsuitable full-import fixture under this mapping.
+
+Because legacy CSV lacks unit/CRS metadata, source-only preflight reports units_crs_unverified. Before Prepare typed import, the user must describe native-unit and matching coordinate-system/elevation-datum evidence and explicitly attest it applies to this source and target. This is user-supplied evidence, not automatic discovery or independent validation. The evidence is bound to the downloaded source and target and shown again in the final native confirmation. Do not guess units from schema defaults.
+
+Prepare typed import requires a fresh Ruby target snapshot and creates a source/plan/account/target-bound job. Ruby receives exact bytes, independently checks hashes, validates types/references/transaction methods and checks every exposed table is empty. It returns Ready or Blocked. Ready expires after two minutes and does not authorize writes.
+
+### Confirmation and execution
+
+Import into WS Pro checks the source and target again, then shows a native confirmation with source version/hash, expected count, target database/type/ID, units/CRS evidence and the trial rollback procedure. Declining cancels the unclaimed job. Confirming triggers another live target check before issuing a short-lived Confirmed state.
+
+Ruby acquires one durable execution grant. After the claim it:
+1. Rechecks identity/emptiness and creates nodes before pipes in a trial transaction.
+2. Reads back identities, all mapped values and table counts, then rolls back and verifies all tables are empty.
+3. Repeats creation and verification in a fresh transaction and commits only if checks and cancellation tests pass.
+
+The trial is explicitly disclosed and authorized by the final confirmation. It qualifies read-back/rollback on the installed adapter for this operation; it does not replace disposable-network acceptance. No guessed transaction_end fallback is used. Failures attempt rollback and verify restoration. Uncertain begin/rollback/commit outcomes cannot be treated as safe success. Missing transaction methods block before mutation.
+
+### Implemented bridge and durable state
+
+Every route requires the current loopback bearer credential plus X-Client-Instance ownership. APS tokens never reach Ruby.
+
+| Route below /desktop/v1/retrievals/{requestId} | Behaviour |
+|---|---|
+| GET /import-job | Safe job state/hash/target/result metadata; may be null before download/preparation. |
+| GET /import-source/{jobId} | Exact bounded source for an active matching job; no caller-controlled path. |
+| GET /import-plan/{jobId} | Exact UTF-8 typed plan, maximum 32 MiB; independently hashed by Ruby. |
+| POST /import-preflight | Bounded 64 KiB report with matching hashes, fresh target and blockers. |
+| POST /import-claim | Persist a single claim before returning execute=true. Duplicate claims return execute=false. |
+| POST /import-result | Bounded claim-bound outcome; identical retry is idempotent, conflicting result rejected. |
+
+Cancellation is a trusted native controller operation, not an unprotected HTTP endpoint. The Step 5 acknowledgement never grants import permission. The general retrieval receipt keeps importEnabled=false; per-job confirmation and a one-time grant are the authority. Capabilities add retrievalImportProtocol=true.
+
+Job states: Preflighting -> Ready -> Confirmed -> Claimed -> Committed / RolledBack / FailedBeforeWrite / OutcomeUnknown. Blocked and pre-claim Cancelled are alternate states. A zero-row or inconsistent verified-count Committed result is rejected.
+
+Journals live at imports/<requestId>.json, written through a flushed .partial file and atomic replacement. The journal binds exact source version/hash, plan bytes/hash, request/download/boot/account identities, target, evidence, claim and result. Ruby also saves import-result-<requestId>.json before sending the result. No result retry repeats model writes.
+
+Cancellation after claim requests rollback and preserves the claim until Ruby reports an outcome. A bounded wait without a result becomes OutcomeUnknown. A connector restart invalidates unclaimed jobs and marks unresolved claims unknown when read. Same-target unresolved claims prevent a new execution grant. Never delete journals or repeat an uncertain import to bypass this lock. Step 7 still owns the operator reconciliation/history workflow and post-restart read-only comparison; Step 6 supplies the required durable exclusion and truthful outcomes.
+
+The Ruby action polls for up to 15 minutes before execution and remains active through the transaction. The native import wait is bounded to ten minutes; cancellation gives Ruby a further bounded window to acknowledge rollback. Close the request and rerun the action after a pre-claim expiry. After a claim, inspect the recorded outcome before starting another request.
+
+### Verification and manual acceptance
+
+Passed: 31 import coordinator checks; 32 source preflight checks; 28 target checks; 24 download checks; 16 retrieval checks; WPF/WebView2 checks including evidence gating, Ready enabling Import and edited evidence disabling it. Twelve Ruby transaction and six worker checks ran in an isolated host using the installed Ruby 2.4.3 runtime with mock networks/transport. They cover rollback, ineffective/missing rollback, write/read-back/type errors, cancellation, uncertain commit, source tampering and no duplicate execution. These are not real WS Pro transaction acceptance.
+
+Manual sequence:
+1. Open a disposable empty WS Pro network. Keep open_from_acc.rb, target_inspection.rb, typed_import.rb and import_worker.rb together and run open_from_acc.rb.
+2. Select an exact publication version and Download and validate source.
+3. Run engineering preflight. Use a fixture containing only the documented supported fields. Do not strip real model data merely to force a pass.
+4. Verify actual native units and matching CRS/datum, enter evidence, check the attestation and choose Prepare typed import.
+5. When Ready, choose Import into WS Pro, inspect the native confirmation and authorize the disclosed trial and final import.
+6. Verify the Committed result, counts, connectivity and mapped values in WS Pro; save and reopen the disposable network. Test failures/cancellation separately before real project use.
+
+No live ACC writes or real WS Pro network mutations were performed during implementation.
+
+## Step 6 update — automatic scalar matching (2026-09-23)
+
+The active mapping contract is now `wspro-schema-scalars-v2`; the v1 field allowlist described in the earlier implementation notes is superseded. This update changes the desktop import path only, not ACC publication/download or the CSV exporter.
+
+- C# validates section/header structure, required identity/geometry fields, unique node identities across node types, pipe references and source integrity. It preserves every additional populated field as a candidate, including flags and zero values, rather than rejecting unfamiliar field names.
+- Supported object creation/dependency contracts are `wn_node`, `wn_fixed_head`, `wn_reservoir` and `wn_pipe`. This table boundary is intentional: generic table names alone do not establish dependencies for pumps/stations/curves. Fixed heads and reservoirs require node_id/x/y; nodes additionally require z; pipe identity/dimensions remain required.
+- During Prepare typed import, Ruby matches each candidate name against `net.table(name).fields` and `WSFieldInfo.data_type`. String and Flag remain text; Boolean accepts explicit true/false, 1/0, yes/no or y/n; Short/Long use bounded integer conversion; Double/Single use finite numeric conversion. Single is normalized explicitly to its destination precision. Invalid syntax, overflow and numeric underflow block. Unknown fields/types, Date, GUID, arrays and structures are reported as unsupported rather than silently skipped.
+- The destination schema fingerprint is retained by the Ruby worker and rechecked before claiming an import. Converted values are rebuilt deterministically from the immutable, hashed source-bound plan; no manual field mapping is requested.
+- A scalar schema type does not prove writability. The explicitly authorized trial transaction verifies actual assignments and read-back. Flags are assigned after principal fields. Read-only/rejected assignments name the table/field, trigger rollback, and must pass empty-target restoration before a RolledBack outcome is recorded.
+- Compatibility errors identify table, field and affected row count (bounded to 127 distinct diagnostics). Unknown populated fields are not classified as harmless. Empty cells remain explicit exclusions because the legacy CSV cannot distinguish null from empty.
+- Required target identity/emptiness checks, units/CRS evidence, single-use claims, cancellation, trial rollback, final verification and uncertain-outcome locks remain in place. This is scalar reconstruction, not proof of full hydraulic simulation equivalence or validation of every optional foreign-key relationship.
+
+D1 is still expected to block on populated pump/station/curve tables and structured data. This update removes the hard-coded scalar-field restriction; it does not recreate structured information already lost by the exporter's `to_s` serialization.
+
+Verification: 32 C# source preflight, 31 import coordinator and 28 target checks; 12 Ruby transaction, 6 worker and 24 scalar-schema checks. Tests cover scalar conversion, flags, zero/false preservation, missing fields, unsupported types, overflow/underflow, schema changes, rejected setters/rollback, and reservoir/pipe dependency order. Real WS Pro acceptance remains a separate disposable-network check.
+
+Schema API reference: [Autodesk WS Pro Exchange API](https://boards.autodesk.com/infowater/items/infoworks-ws-pro-exchange-api). Supported field data types come from its WSFieldInfo section; writability is tested transactionally rather than inferred from an undocumented schema property.
+
+## Step 6 update — structured records and Open in WS Pro (2026-09-23)
+
+Current contract: `wspro-structured-v3`. This supersedes the v2 scalar-only restriction for the supported D1 tables. Installed WS Pro acceptance is still required; mock tests do not establish complete simulation equivalence.
+
+### Verified legacy-source limitation
+
+Inspection of the actual 46,010-byte D1 source found literal `#<WSStructure:0x...>` cells in pump triplets, station pump lists, demand-related structures and valve/pressure-reducing curves. These are object descriptions, not serialized records. Source preflight now reports `source_structure_missing` with the exact field and an instruction to re-export the original network. Do not reconstruct guessed curves or infer an empty collection from a pointer description.
+
+### Export and import contract
+
+`csv_values.rb` preserves arrays and structures as `CCTECH_JSON_V1:` plus strict Base64-encoded JSON inside the existing sectioned CSV cells. Arrays carry a kind and values; structures carry a kind and rows keyed by the actual child field names. Delimiter/newline-containing text is encoded as a scalar value. Scalar columns remain compatible with the existing CSV convention. Nil cells retain the legacy blank convention.
+
+The exporter enumerates structure child metadata and actual row contents recursively; it does not call to_s on collection objects. Unreadable/unsupported values abort export with a table/field error instead of becoming silent blanks. Keep csv_values.rb beside export_to_desktop.rb and typed_import.rb.
+
+The importer checks destination child schemas, converts their scalar types, sizes structures with length=, assigns child records and calls structure.write before row.write. Numeric arrays support the new encoding and safe parsing of legacy numeric bracket/semicolon arrays; no eval is used. Limits include four levels of structure nesting, 100,000 entries per collection, existing 1 MiB source-line and 64 MiB source limits. Unknown types, incompatible child schemas, read-only destination metadata and malformed/missing structure records block. Setter and deep read-back failures roll back.
+
+Supported identities now include:
+- wn_node, wn_fixed_head, wn_reservoir: node_id.
+- wn_pipe and wn_pst: upstream/downstream node IDs and link_suffix.
+- wn_pump: id, with nonempty structured triplets.
+- wn_valve_curve and wn_prd_curve: curve_id, with nonempty structured curve records.
+
+Definitions are created before nodes and spatial links. Pump station pumps must include pump_curve_id values resolving to supplied pump definitions. Nodes must resolve before any spatial link. Every imported scalar, array element and structured subfield is compared after write. Existing target emptiness/identity checks, evidence, trial rollback, single-use claim, cancellation and unknown-outcome protection remain mandatory. Other model/control tables and optional relationships without dedicated validation are not claimed as supported.
+
+API references: [WSStructure and WSFieldInfo](https://boards.autodesk.com/infowater/items/infoworks-ws-pro-exchange-api), [pump data](https://help.autodesk.com/cloudhelp/2025/ENU/WSPro-Help/files/GUID-EABD72A1-0733-48B0-AEFF-969D142084A6.htm), [station pump references](https://help.autodesk.com/cloudhelp/2025/ENU/WSPro-Help/files/GUID-EA8BDA5F-75DA-4CA8-93C6-B0C194077FDC.htm).
+
+### User workflow
+
+Run open_from_acc.rb in an open empty test network -> popup -> account/project/folder/publication/version -> **Open in WS Pro**. One native action selects the exact version, downloads if needed, verifies the checksum and performs source preflight. If blocked, Details opens with the blockers. Empty source fields are explicitly labeled informational exclusions.
+
+When source/target units and coordinates cannot be established from the package, the context section opens for verified user evidence; Open continues after that evidence is supplied. Ruby validates the destination and returns readiness internally, followed by the existing native final confirmation. No writes occur merely by selecting a file or clicking Open before confirmation. Individual download/preflight/prepare/import controls remain inside Details for troubleshooting; they are not the primary workflow.
+
+A repeated Open can reuse the same verified local download for the same source/account. It never reuses a previous execution grant. Declined confirmation records cancellation; completed or uncertain claims cannot be executed again.
+
+### Verification and next manual check
+
+Passed: 32 source preflight, 31 import coordinator, 25 preparation, 16 publication regression checks; WPF tests exercise the Open command's selected-version binding and busy controls. Ruby mock tests include 12 transaction, 6 worker, 23 scalar and 11 structured checks. Structured checks cover export contents, text preservation, pump/station/curve/array creation, dependency order, deep read-back rollback, missing references and legacy/malformed cells. No live ACC upload or WS Pro mutation was performed by these tests.
+
+For D1: run the updated export_to_desktop.rb on the ORIGINAL complete WS Pro source and publish a new version through the existing upload workflow. Then open a disposable empty target, run updated open_from_acc.rb, select the NEW publication version and use Open in WS Pro. Inspect native field compatibility, structures, connectivity and persisted values in WS Pro before accepting the real adapter. The old publication remains blocked because its missing structure contents cannot be recovered.
+
+
+### Single-action retrieval popup (2026-09-23)
+
+This supersedes the earlier individual diagnostic controls. Run `open_from_acc.rb`, choose the ACC organization, project, folder, publication and exact version, then click **Open in WS Pro**. This is the only model-opening action. Remove Use selected version, Download and validate source, Run engineering preflight, Check and confirm empty target, Prepare typed import and Import into WS Pro from the UI, including expanded details.
+
+The desktop orchestrates selection, verified download, source validation, live empty-target checks, schema compatibility, final confirmation and the transactional Ruby import. Opening details is read-only and shows progress, actual blockers and separately collapsed informational empty-field exclusions. Source/target unit and coordinate evidence is requested when unavailable; do not infer compatibility or bypass blockers. After supplying missing context, the user continues with the same Open in WS Pro action. A final confirmation remains before writes. Success is shown only after verified commit; cancellation, rollback and uncertain outcomes remain reported distinctly.
+
+Acceptance: exact selected versions are preserved; no individual step buttons exist; Open locks during execution; automatic progress and actionable errors are displayed safely; supplied context reaches the combined action; successful imports display the committed result. Existing import/rollback checks remain applicable. Real WS Pro import acceptance is still required.
+
+
+### Idle import polling contract
+Before an import job exists, the authenticated owner-scoped GET import-job endpoint returns HTTP 200 with application/json and literal `null`. Ruby keeps waiting without writes. For older desktop builds, an empty successful body is accepted only on this read-only poll. Malformed/non-object jobs fail with a route-specific diagnostic; claim responses remain strict and are never replayed. Regression checks cover the real HTTP body and Ruby idle polling followed by a normal import job.
+
+
+### Empty structured fields
+A structure with a verified zero length is serialized as an explicit empty structure even when child metadata is unavailable. The importer may accept this empty structure without child metadata, retaining its existing writability, transaction and readback checks. Populated structures still require child metadata; no records may be silently discarded. Export serialization failure occurs before desktop handoff and must explicitly distinguish this failed request from any earlier prepared upload.

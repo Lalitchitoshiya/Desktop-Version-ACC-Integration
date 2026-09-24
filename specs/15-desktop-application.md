@@ -75,3 +75,7 @@ Receipt states: `Inspected` or `NeedsAttention`. Neither is a cloud publication 
 The desktop PKCE flow must verify identity using https://api.userprofile.autodesk.com/userinfo and read the OIDC sub identifier and optional name. Reject a missing/blank sub; do not save an authenticated session until verification succeeds. The legacy /userprofile/v1/users/@me endpoint returned HTTP 410 during user testing after successful token exchange and must not be used by the desktop connector. Authentication regression checks must cover the current endpoint, identity mapping, and missing-subject rejection. Live reconnection remains a user acceptance check.
 
 Reference: https://aps.autodesk.com/en/docs/profile/v2/reference/restapireference/oidcuserinfo/
+
+
+### Quiet WS Pro export action (2026-09-24)
+`export_to_desktop.rb` writes its own status messages directly to `%LOCALAPPDATA%\CCTech\AccWaterConnectorDesktop\logs\export-to-desktop.log` using the companion `quiet_output.rb`. Host stdout/stderr are never reassigned, redirected or closed. Third-party and host output is not intercepted. Routine output does not use WS Pro's Script Output viewer; failures are logged and shown using a native WS Pro message box. No success dialog is added; continue in the desktop popup. If the log cannot be created the action stops with an error dialog. This does not hide/close host windows or guarantee that WS Pro will not create its own output window. Verify that behavior manually in WS Pro 2026.3.1. Retrieval scripts are unchanged. No desktop rebuild is required.

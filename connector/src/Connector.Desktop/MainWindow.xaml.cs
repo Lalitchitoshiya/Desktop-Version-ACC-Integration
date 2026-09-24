@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         this.inbox = inbox;
         this.retrievals = retrievals ?? new RetrievalInbox(workspace);
         this.retrievals.Received += OnRetrieval;
-        autodesk = new AutodeskPanel(workspace, SendCloud, lifetime.Token);
+        autodesk = new AutodeskPanel(workspace, SendCloud, lifetime.Token, this.retrievals);
         preparation = new(new PublicationPreparation(workspace, inbox), SendCloud, lifetime.Token);
         inbox.Received += OnReceived;
         Loaded += InitializeAsync;
@@ -99,6 +99,7 @@ public partial class MainWindow : Window
                 try
                 {
                     await retrievals.CancelAsync(retrievalId, lifetime.Token);
+                    autodesk.ForgetRetrieval(retrievalId);
                     SendCloud(new { type = "retrieval-cancelled", requestId = retrievalId });
                 }
                 catch (Exception e) when (e is IOException or ExportRejectedException or UnauthorizedAccessException)

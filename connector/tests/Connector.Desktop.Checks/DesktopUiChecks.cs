@@ -115,8 +115,74 @@ internal static class DesktopUiChecks
                     await retrievals.RegisterAsync(retrieval, default);
                     await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('retrieval-dialog').open && document.getElementById('retrieval-target').textContent === 'Target <script>probe</script>'") == "true");
                     if (window.WindowState == WindowState.Minimized ||
-                        await browser.ExecuteScriptAsync("document.getElementById('retrieval-target').children.length === 0 && document.querySelectorAll('#retrieval-dialog button:disabled').length === 2") != "true")
+                        await browser.ExecuteScriptAsync("document.getElementById('retrieval-target').children.length === 0 && document.getElementById('r-open').disabled") != "true")
                         throw new Exception("Retrieval must restore the window, render safe text and disable future operations.");
+                    // Synthetic UI transport: exercise real selectors/messages without live Autodesk calls.
+                    await browser.ExecuteScriptAsync("""
+                        window.originalPickerCommand = cloudCommand;
+                        cloudCommand = (action, fields={}) => { window.pickerCommand = {action,...fields}; };
+                        cloudConnected=true; cloudBusy=false; retrievalControls();
+                        if(document.getElementById('r-connect').textContent !== 'Reconnect Autodesk') throw new Error('Missing connected button state');
+                        document.getElementById('r-hubs').click();
+                        """);
+                    async Task PickerReply(string kind, string entries, string warnings = "[]")
+                    {
+                        var operation = System.Text.Json.JsonSerializer.Deserialize<string>(await browser.ExecuteScriptAsync("retrievalOperation"));
+                        var body = $$$"""{"type":"retrieval-list","requestId":"{{{retrieval.RequestId}}}","operationId":"{{{operation}}}","kind":"{{{kind}}}","listing":{"entries":{{{entries}}},"warnings":{{{warnings}}}}}""";
+                        browser.CoreWebView2.PostWebMessageAsJson(body);
+                        browser.CoreWebView2.PostWebMessageAsJson("""{"type":"autodesk-idle","account":{"connected":true,"displayName":"Fixture user","canPublish":false}}""");
+                        await WaitFor(async () => await browser.ExecuteScriptAsync("!retrievalPending && !cloudBusy") == "true");
+                    }
+                    await PickerReply("hubs", """[{"id":"hub","name":"Fixture account","type":"hubs"}]""", """["Some regions are unavailable"]""");
+                    if (await browser.ExecuteScriptAsync("!document.getElementById('r-hub').disabled && document.getElementById('r-warning').textContent.includes('regions')") != "true") throw new Exception("Account warnings blocked a returned account or were hidden.");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-hub').value='hub'; document.getElementById('r-hub').dispatchEvent(new Event('change'))");
+                    await PickerReply("projects", """[{"id":"project","name":"Fixture project","type":"projects"}]""");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-project').value='project'; document.getElementById('r-project').dispatchEvent(new Event('change'))");
+                    await PickerReply("folders", """[{"id":"root","name":"Project Files","type":"folders"}]""");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-root').value='root'; document.getElementById('r-root').dispatchEvent(new Event('change'))");
+                    await PickerReply("contents", """[{"id":"record","name":"D1.publication.json","type":"items"}]""");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-item').value='record'; document.getElementById('r-item').dispatchEvent(new Event('change'))");
+                    await PickerReply("versions", """[{"id":"v3","name":"D1.publication.json","type":"versions","versionNumber":3,"createdAt":"2026-09-22T10:00:00Z"},{"id":"v1","name":"D1.publication.json","type":"versions","versionNumber":1,"createdAt":"2026-09-20T10:00:00Z"}]""");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-version').value='v1'; document.getElementById('r-version').dispatchEvent(new Event('change'))");
+                    browser.CoreWebView2.PostWebMessageAsJson("""{"type":"autodesk-idle","account":{"connected":true,"displayName":"Fixture user","canPublish":false}}""");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("!document.getElementById('r-open').disabled") == "true");
+                    if(await browser.ExecuteScriptAsync("['r-save','r-download','r-preflight','r-check-target','r-prepare-import','r-import'].every(id=>!document.getElementById(id))") != "true")
+                        throw new Exception("Individual import controls must be removed, including from Details.");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-open').click()");
+                    if(await browser.ExecuteScriptAsync("window.pickerCommand.action==='retrieval-open' && window.pickerCommand.versionId==='v1' && document.getElementById('r-open').disabled") != "true")
+                        throw new Exception("Open must bind the exact selected version and prevent concurrent operations.");
+                    var operation=System.Text.Json.JsonSerializer.Deserialize<string>(await browser.ExecuteScriptAsync("retrievalOperation"));
+                    browser.CoreWebView2.PostWebMessageAsJson($$$"""{"type":"retrieval-selected","requestId":"{{{retrieval.RequestId}}}","operationId":"stale","selection":{"itemName":"Wrong","versionId":"wrong"}}""");
+                    await Task.Delay(100);
+                    if(await browser.ExecuteScriptAsync("document.getElementById('r-selected').textContent.includes('Wrong')") != "false")
+                        throw new Exception("Stale response replaced selection.");
+                    browser.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new {
+                        type="retrieval-downloaded", requestId=retrieval.RequestId, operationId=operation,
+                        result=new {modelName="D1",bytes=34,sourceVersionId="source-v7",sha256="fixture-hash"}
+                    }));
+                    await WaitFor(async()=>await browser.ExecuteScriptAsync("document.getElementById('r-download-result').textContent.includes('source-v7') && document.getElementById('r-open').disabled") == "true");
+                    browser.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new {
+                        type="retrieval-preflight", requestId=retrieval.RequestId, operationId=operation,
+                        plan=new {state="Blocked",counts=new {wn_pump=1},unitsPolicy="Unverified units",exclusions=Array.Empty<object>(),
+                            blockers=new[]{new {code="unsupported_table",table="wn_pump",field="",rows=1,message="<script>Unsupported data</script>"}}}
+                    }));
+                    browser.CoreWebView2.PostWebMessageAsJson("""{"type":"autodesk-idle","account":{"connected":true,"displayName":"Fixture user","canPublish":false}}""");
+                    await WaitFor(async()=>await browser.ExecuteScriptAsync("document.getElementById('r-technical').open && document.getElementById('r-preflight-result').textContent.includes('Unsupported data') && document.getElementById('r-preflight-result').querySelectorAll('script').length===0 && !document.getElementById('r-open').disabled") == "true");
+                    browser.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new {type="retrieval-context-needed",requestId=retrieval.RequestId}));
+                    await WaitFor(async()=>await browser.ExecuteScriptAsync("document.getElementById('r-context').open") == "true");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-units').value='native units checked';document.getElementById('r-crs').value='same CRS';document.getElementById('r-evidence').checked=true;document.getElementById('r-open').click()");
+                    if(await browser.ExecuteScriptAsync("window.pickerCommand.confirmedEvidence && window.pickerCommand.unitsEvidence==='native units checked' && window.pickerCommand.crsEvidence==='same CRS'") != "true")
+                        throw new Exception("Open did not carry supplied engineering context.");
+                    operation=System.Text.Json.JsonSerializer.Deserialize<string>(await browser.ExecuteScriptAsync("retrievalOperation"));
+                    browser.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new {type="retrieval-import-state",requestId=retrieval.RequestId,operationId=operation,jobId=Guid.NewGuid(),state="Committed",expiresAt=DateTimeOffset.UtcNow.AddMinutes(2),blockers=Array.Empty<string>(),result=new {state="Committed",rows=5,message="Import verified."}}));
+                    browser.CoreWebView2.PostWebMessageAsJson("""{"type":"autodesk-idle","account":{"connected":true,"displayName":"Fixture user","canPublish":false}}""");
+                    await WaitFor(async()=>await browser.ExecuteScriptAsync("document.getElementById('r-import-result').textContent.includes('5') && !document.getElementById('close-retrieval').disabled") == "true");
+                    await browser.ExecuteScriptAsync("document.getElementById('r-open').scrollIntoView({block:'center'})");
+                    await using(var pickerImage=File.Create(Path.Combine(evidence,"retrieval-picker.png")))
+                        await browser.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,pickerImage);
+                    browser.CoreWebView2.PostWebMessageAsJson("""{"type":"autodesk-clear"}""");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('r-selected').textContent === '' && document.getElementById('r-project').options.length===1") == "true");
+                    await browser.ExecuteScriptAsync("cloudCommand=window.originalPickerCommand; cloudConnected=false; cloudBusy=false; retrievalPending=false; retrievalControls();");
                     var queuedRetrieval = retrieval with { RequestId = Guid.NewGuid(), NetworkName = "Second target" };
                     await retrievals.RegisterAsync(queuedRetrieval, default);
                     using (var duringRetrieval = new MemoryStream(Encoding.UTF8.GetBytes(csv)))

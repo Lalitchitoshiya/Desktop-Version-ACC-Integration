@@ -12,6 +12,7 @@ internal sealed partial class AutodeskPanel : IDisposable
 {
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
     private readonly LocalWorkspace workspace;
+    private readonly RetrievalInbox retrievals;
     private readonly HttpClient uploadHttp = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromMinutes(10) };
     private readonly AccPublisher publisher;
     private PublicationJournal? publication;
@@ -25,9 +26,10 @@ internal sealed partial class AutodeskPanel : IDisposable
     private CancellationTokenSource? active;
     private int busy;
 
-    public AutodeskPanel(LocalWorkspace workspace, Action<object> send, CancellationToken lifetime)
+    public AutodeskPanel(LocalWorkspace workspace, Action<object> send, CancellationToken lifetime, RetrievalInbox retrievals)
     {
         this.workspace = workspace;
+        this.retrievals = retrievals;
         this.send = send;
         this.lifetime = lifetime;
         settingsStore = new(workspace.Root);
@@ -74,7 +76,9 @@ internal sealed partial class AutodeskPanel : IDisposable
         try
         {
             string Field(string name) => command.GetProperty(name).GetString() ?? "";
-            switch (action)
+            if (action?.StartsWith("retrieval-", StringComparison.Ordinal) == true)
+                await HandleRetrievalAsync(command, operation.Token);
+            else switch (action)
             {
                 case "save-settings":
                     var updated = new AutodeskSettings(Field("clientId").Trim(), Field("redirectUri").Trim());
@@ -82,6 +86,8 @@ internal sealed partial class AutodeskPanel : IDisposable
                     if (settings != updated) await session.DisconnectAsync(operation.Token);
                     await settingsStore.SaveAsync(updated, operation.Token);
                     settings = updated;
+                    foreach(var requestId in retrievalPickers.Keys)await retrievals.CancelImportAsync(requestId,operation.Token);
+                    retrievalPickers.Clear();
                     send(new { type = "autodesk-clear" });
                     PublishStatus("Settings saved. Connect Autodesk to validate access.");
                     break;
@@ -90,6 +96,8 @@ internal sealed partial class AutodeskPanel : IDisposable
                     await settingsStore.SaveAsync(settings, operation.Token);
                     goto case "connect";
                 case "connect":
+                    foreach(var requestId in retrievalPickers.Keys)await retrievals.CancelImportAsync(requestId,operation.Token);
+                    retrievalPickers.Clear();
                     send(new { type = "autodesk-clear" });
                     await session.ConnectAsync(settings, operation.Token, PublishStatus);
                     PublishStatus("Connected. Select Load ACC accounts to test project access.");
@@ -105,6 +113,8 @@ internal sealed partial class AutodeskPanel : IDisposable
                     break;
                 case "disconnect":
                     await session.DisconnectAsync(operation.Token);
+                    foreach(var requestId in retrievalPickers.Keys)await retrievals.CancelImportAsync(requestId,operation.Token);
+                    retrievalPickers.Clear();
                     send(new { type = "autodesk-clear" });
                     PublishStatus("Disconnected locally. This does not sign you out of Autodesk in your browser.");
                     break;
@@ -131,7 +141,8 @@ internal sealed partial class AutodeskPanel : IDisposable
             }
         }
         catch (OperationCanceledException)
-        { PublishStatus(lifetime.IsCancellationRequested ? "Closing…" : "Operation cancelled or timed out. Check the publication result; committed cloud versions are retained. Publish / Resume rechecks the journal before continuing."); }
+        { PublishStatus(lifetime.IsCancellationRequested ? "Closing…" : action?.StartsWith("retrieval-", StringComparison.Ordinal) == true ? "Retrieval cancelled or timed out. Nothing was imported. Retry the selected version." : "Operation cancelled or timed out. Check the publication result; committed cloud versions are retained. Publish / Resume rechecks the journal before continuing."); }
+        catch (ExportRejectedException e) { PublishStatus(e.Message); }
         catch (AutodeskException e) { PublishStatus(e.Message); }
         catch (HttpRequestException) { PublishStatus("Could not reach Autodesk. Check internet/proxy settings, then retry."); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

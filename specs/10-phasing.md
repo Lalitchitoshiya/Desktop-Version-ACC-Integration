@@ -1,6 +1,6 @@
 # 10 — Phasing
 
-Status (2026-09-21): Desktop Phases 1-2 implemented; live publication acceptance tracked separately. Desktop Phase 3 Steps 1-2 complete for local retrieval handoff; cloud retrieval/import implementation pending.
+Status (2026-09-21): Desktop Phases 1-2 implemented; live publication acceptance tracked separately. Desktop Phase 3 Steps 1-6 implemented for the schema-matched scalar subset, including final confirmation, trial rollback and durable import outcomes. Live WS Pro acceptance and operator reconciliation remain pending.
 Depends on: [00-overview.md](00-overview.md)
 
 ## Active desktop implementation sequence
@@ -34,15 +34,15 @@ See [ACC retrieval and WS Pro import specification](20-desktop-acc-retrieval-imp
 
 - [x] Step 1: Define scope, exact-version contract, CSV support boundary, target safety, failure recovery and acceptance.
 - [x] Step 2: Connect the Ruby load action to the authenticated desktop bridge (handoff only; live WS Pro acceptance pending).
-- [ ] Step 3: Add ACC publication/version selection.
-- [ ] Step 4: Download and validate the exact source.
-- [ ] Step 5: Confirm and recheck the empty WS Pro target.
-- [ ] Step 6: Implement typed, transaction-based CSV import.
+- [x] Step 3: Add ACC publication/version selection (synthetic/API and WPF checks passed; live ACC acceptance pending).
+- [x] Step 4: Download and validate the exact source (synthetic and WPF checks passed; live ACC acceptance pending).
+- [x] Step 5: Confirm and recheck the empty WS Pro target.
+- [x] Step 6: Implement automatic scalar/structured matching, pump/station/curve CSV import and the combined Open action, unit/CRS evidence, final confirmation, runtime rollback qualification and durable single-use claim/results. Disposable WS Pro acceptance remains Step 8.
 - [ ] Step 7: Verify imported records and report complete/partial/failed/unknown outcomes.
 - [ ] Step 8: Complete automated and live WS Pro acceptance.
 - [ ] Separate increment: INP mappings and semantic validation.
 
-First increment supports validated desktop-published CSV packages. Unsupported populated engineering fields block import. open_from_acc.rb now uses the desktop handoff; it performs no source download or model import until later steps are implemented.
+First increment supports validated desktop-published CSV packages. Unsupported populated engineering fields block import. open_from_acc.rb now uses the desktop handoff; it performs typed import only after verified source delivery, fresh target checks, explicit final confirmation and a durable claim.
 
 ## Historical feature roadmap
 
@@ -136,3 +136,12 @@ Direct source/viewable/publication-record transfer, explicit write consent and n
 ### Desktop upload destination popup (2026-09-18)
 
 Implemented the streamlined WS Pro export -> automatic local preparation -> modal ACC destination selection -> confirmed Publish workflow. Incoming exports queue without replacing the active model, startup receipts are replayed, and existing prepared packages are reused. WPF popup checks and visual review pass. Manual toolbar setup and live end-to-end ACC publication remain pending. See [popup requirements](19-desktop-upload-popup.md).
+
+
+### Single-action retrieval popup (2026-09-23)
+
+This supersedes the earlier individual diagnostic controls. Run `open_from_acc.rb`, choose the ACC organization, project, folder, publication and exact version, then click **Open in WS Pro**. This is the only model-opening action. Remove Use selected version, Download and validate source, Run engineering preflight, Check and confirm empty target, Prepare typed import and Import into WS Pro from the UI, including expanded details.
+
+The desktop orchestrates selection, verified download, source validation, live empty-target checks, schema compatibility, final confirmation and the transactional Ruby import. Opening details is read-only and shows progress, actual blockers and separately collapsed informational empty-field exclusions. Source/target unit and coordinate evidence is requested when unavailable; do not infer compatibility or bypass blockers. After supplying missing context, the user continues with the same Open in WS Pro action. A final confirmation remains before writes. Success is shown only after verified commit; cancellation, rollback and uncertain outcomes remain reported distinctly.
+
+Acceptance: exact selected versions are preserved; no individual step buttons exist; Open locks during execution; automatic progress and actionable errors are displayed safely; supplied context reaches the combined action; successful imports display the committed result. Existing import/rollback checks remain applicable. Real WS Pro import acceptance is still required.
