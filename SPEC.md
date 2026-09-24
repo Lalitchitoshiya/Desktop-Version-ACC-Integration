@@ -31,3 +31,5 @@ Each module doc contains its own requirements (FR-numbered, unchanged from the o
 - [Desktop ACC publication](specs/18-desktop-acc-publication.md) - confirmed paired-version uploads, recovery and translation status.
 
 - [Desktop upload popup](specs/19-desktop-upload-popup.md) - automatic preparation and focused ACC destination selection after WS Pro export.
+
+- [Desktop ACC retrieval and WS Pro import](specs/20-desktop-acc-retrieval-import.md) - Phase 3 specification; exact-source selection, target confirmation, import validation and recovery. Implementation pending.

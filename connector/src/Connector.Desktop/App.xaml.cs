@@ -45,7 +45,7 @@ public partial class App : Application
             }
             var inbox = new ExportInbox(workspace);
             bridge = new DesktopBridge(workspace, inbox);
-            var window = new MainWindow(workspace, inbox);
+            var window = new MainWindow(workspace, inbox, bridge.Retrievals);
             MainWindow = window;
             bridge.ActivateRequested += () => Dispatcher.BeginInvoke(() =>
             {

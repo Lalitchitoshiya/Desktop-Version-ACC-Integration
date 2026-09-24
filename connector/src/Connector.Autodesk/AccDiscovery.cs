@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Connector.Autodesk;
 
-public sealed record CloudEntry(string Id, string Name, string Type);
+public sealed record CloudEntry(string Id, string Name, string Type, int? VersionNumber = null, string? CreatedAt = null);
 public sealed record CloudListing(IReadOnlyList<CloudEntry> Entries, IReadOnlyList<string> Warnings);
 
 public sealed class AccDiscovery(HttpClient http, IAutodeskAccess access)
@@ -15,6 +15,9 @@ public sealed class AccDiscovery(HttpClient http, IAutodeskAccess access)
         ListAsync($"/project/v1/hubs/{Id(hub)}/projects/{Id(project)}/topFolders", false, ct);
     public Task<CloudListing> ContentsAsync(string project, string folder, CancellationToken ct) =>
         ListAsync($"/data/v1/projects/{Id(project)}/folders/{Id(folder)}/contents", false, ct);
+
+    public Task<CloudListing> VersionsAsync(string project, string item, CancellationToken ct) =>
+        ListAsync($"/data/v1/projects/{Id(project)}/items/{Id(item)}/versions", false, ct);
 
     private static string Id(string id)
     {
@@ -69,7 +72,11 @@ public sealed class AccDiscovery(HttpClient http, IAutodeskAccess access)
                 var type = item.GetProperty("type").GetString()!;
                 var name = attributes.TryGetProperty("displayName", out var display) ? display.GetString()
                     : attributes.TryGetProperty("name", out var named) ? named.GetString() : id;
-                if (ids.Add(id)) entries.Add(new CloudEntry(id, name ?? id, type));
+                int? versionNumber = attributes.TryGetProperty("versionNumber", out var number) &&
+                    number.TryGetInt32(out var n) ? n : null;
+                var createdAt = attributes.TryGetProperty("createTime", out var created) &&
+                    created.ValueKind == JsonValueKind.String ? created.GetString() : null;
+                if (ids.Add(id)) entries.Add(new CloudEntry(id, name ?? id, type, versionNumber, createdAt));
             }
             next = null;
             if (root.TryGetProperty("links", out var links) && links.TryGetProperty("next", out var nextLink))

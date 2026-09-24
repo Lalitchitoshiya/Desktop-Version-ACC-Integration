@@ -2,7 +2,7 @@
 
 Repository: **D:\ACC integration for desktop version**
 
-Standalone C#/.NET 10 WPF application with WebView2. It receives and inspects WS Pro exports, prepares local source/viewable packages, and supports Autodesk sign-in plus read-only ACC browsing. Confirmed source/viewable publication, version association, resume and translation submission are implemented. Download and WS Pro import are not enabled yet; live publication acceptance is pending.
+Standalone C#/.NET 10 WPF application with WebView2. It receives and inspects WS Pro exports, prepares local source/viewable packages, and supports Autodesk sign-in plus read-only ACC browsing. Confirmed source/viewable publication, version association, resume and translation submission are implemented. Exact CSV source download and integrity validation are enabled; WS Pro import remains disabled; live publication acceptance is pending.
 
 ## Build and run
 
@@ -110,4 +110,58 @@ If interrupted, keep the same prepared package, publication name, destination an
 
 After restart, reselect the saved inspection, its existing preparation report, destination and publication name, then Publish / Resume to recover the result and enable translation status checks. If translation submission failed after publication, resume the published package to retry submission. Cloud versions survive cancellation; there is no automatic cloud rollback or unreferenced-storage cleanup.
 
-Concurrent publication by several desktops is not serialized. Shared approvals/checkouts, independent model catalogue, embedded Viewer, import and full fidelity checks remain later work. See [publication specification](../../../specs/18-desktop-acc-publication.md).
+Concurrent publication by several desktops is not serialized. Shared approvals/checkouts, independent model catalogue, embedded Viewer, broader import mappings and full fidelity checks remain later work. See [publication specification](../../../specs/18-desktop-acc-publication.md).
+## Load from ACC - Phase 3 Step 6
+
+Run plugins/infoworks-wspro/open_from_acc.rb in WS Pro with a disposable empty target network open. Keep target_inspection.rb, typed_import.rb and import_worker.rb beside it. The script starts/reuses the desktop executable (ACC_DESKTOP_EXE overrides its path), opens the Load from ACC popup and stays running through selection, checks and import. No legacy localhost:5000 server is used.
+
+1. Connect Autodesk, browse the ACC organization/project/folder and choose an exact publication-record version.
+2. Use selected version, then Download and validate source. Source/record associations and SHA-256 are checked. Limits: 1 MiB publication record and 64 MiB CSV source; INP import is not supported.
+3. Run engineering preflight and review every blocker/exclusion.
+4. Verify native units, CRS and elevation datum against the source and target. Enter the evidence, attest it and choose Prepare typed import.
+5. Ruby checks installed field types, transaction methods, stable database/network identity and every exposed table's emptiness. Only a Ready job enables Import into WS Pro, for two minutes.
+6. Import into WS Pro opens a separate native confirmation. After approval and a fresh target check, Ruby obtains one durable claim, tests create/read-back/rollback in a trial transaction, verifies empty restoration, then repeats and commits the supported import.
+7. Inspect the result and the network in WS Pro. Committed means the mapped subset passed read-back before commit; save/reopen and verify the network during manual acceptance.
+
+Automatic field matching (wspro-schema-scalars-v2): wn_node, wn_fixed_head, wn_reservoir and wn_pipe. Required identity/geometry fields are checked first; additional populated CSV names are matched against the installed WS Pro schema by Ruby. String, Flag, Boolean, Short, Long, Single and Double values are converted and verified. Unknown fields, Date/GUID, arrays/structures and unsupported table relationships block. Rejected/read-only assignments roll back with a field-specific error. No units/CRS conversion is performed. D1's pumps, stations, curves and structured engineering data remain Blocked; successful ACC download is not full-model import support. Source-only preflight reports missing units/CRS until evidence is explicitly supplied during typed preparation.
+
+A cancellation after claim requests rollback; it does not promise that a committed change was undone. OutcomeUnknown means stop and inspect the durable result/target before retrying. Do not delete a journal to bypass an unresolved target lock. Automatic retry of a claimed import is prohibited. Step 7 will add the operator reconciliation/history workflow.
+
+Restricted workspace records: retrievals/ for request/download bindings; downloads/ for exact source and preflight report; imports/ for confirmed plans, claims and outcomes; import-result-<requestId>.json for Ruby's result saved before transmission. No APS tokens are delivered to Ruby.
+
+Checks:
+- Connector.Desktop.Checks --import <evidence-directory>: 31 claim/ownership/hash/cancellation/restart checks.
+- --preflight: 32; --target: 28; --download: 24; --retrieval: 16.
+- --ui: real WPF/WebView2 regression, including import readiness and evidence invalidation.
+- import_worker_checks.rb: 12 transaction and 6 worker mock checks; no WSApplication calls. Executed with the installed Ruby 2.4.3 runtime in an isolated host.
+
+Implementation and mock verification are complete for this subset. Actual WS Pro field types, trial rollback, final commit and save/reopen behaviour require disposable-network acceptance. See specs/20-desktop-acc-retrieval-import.md.
+
+Schema matching checks: run scalar_import_checks.rb with a compatible Ruby runtime (mock networks only). Restart the desktop and rerun open_from_acc.rb after upgrading; v1 jobs are not reusable. Source preflight validates candidate data; destination schema matching occurs during Prepare typed import.
+
+## Current workflow: Open in WS Pro (structured v3)
+
+Run open_from_acc.rb in a disposable empty target, select the ACC publication/version and click **Open in WS Pro**. Download, checksum checks and source/destination validation run automatically. Supply verified units/coordinate context only when requested, then use Open again and review the native final confirmation. Individual diagnostic steps are under Details.
+
+Keep csv_values.rb beside both Ruby actions. The updated export_to_desktop.rb now serializes structure records and arrays instead of their object descriptions. For D1, re-export the ORIGINAL complete model and publish a NEW version. Existing CSV cells containing #<WSStructure:...> cannot be restored; the connector now reports this explicitly.
+
+The v3 adapter includes pump definitions/triplets, station pump references, valve/pressure-reducing curves, numeric arrays and nested structures in the supported tables, with deep read-back and trial rollback. Unknown types/tables, read-only fields, unresolved references and missing source content still block. Twelve transaction, six worker, 23 scalar and 11 structure mock checks pass; actual installed WS Pro acceptance remains required.
+
+Run structured_import_checks.rb only as a mock test; it does not call WSApplication. For real acceptance use the new published source in an empty disposable network, inspect the result, save/reopen, and compare structures/fields with the original. No model data was modified during development verification.
+
+
+### Single-action retrieval popup (2026-09-23)
+
+This supersedes the earlier individual diagnostic controls. Run `open_from_acc.rb`, choose the ACC organization, project, folder, publication and exact version, then click **Open in WS Pro**. This is the only model-opening action. Remove Use selected version, Download and validate source, Run engineering preflight, Check and confirm empty target, Prepare typed import and Import into WS Pro from the UI, including expanded details.
+
+The desktop orchestrates selection, verified download, source validation, live empty-target checks, schema compatibility, final confirmation and the transactional Ruby import. Opening details is read-only and shows progress, actual blockers and separately collapsed informational empty-field exclusions. Source/target unit and coordinate evidence is requested when unavailable; do not infer compatibility or bypass blockers. After supplying missing context, the user continues with the same Open in WS Pro action. A final confirmation remains before writes. Success is shown only after verified commit; cancellation, rollback and uncertain outcomes remain reported distinctly.
+
+Acceptance: exact selected versions are preserved; no individual step buttons exist; Open locks during execution; automatic progress and actionable errors are displayed safely; supplied context reaches the combined action; successful imports display the committed result. Existing import/rollback checks remain applicable. Real WS Pro import acceptance is still required.
+
+
+### Quiet WS Pro export action (2026-09-24)
+`export_to_desktop.rb` writes its own status messages directly to `%LOCALAPPDATA%\CCTech\AccWaterConnectorDesktop\logs\export-to-desktop.log` using the companion `quiet_output.rb`. Host stdout/stderr are never reassigned, redirected or closed. Third-party and host output is not intercepted. Routine output does not use WS Pro's Script Output viewer; failures are logged and shown using a native WS Pro message box. No success dialog is added; continue in the desktop popup. If the log cannot be created the action stops with an error dialog. This does not hide/close host windows or guarantee that WS Pro will not create its own output window. Verify that behavior manually in WS Pro 2026.3.1. Retrieval scripts are unchanged. No desktop rebuild is required.
+
+
+### WS Pro output-file sharing violation
+Both Ruby entry points launch the desktop process with child stdin/stdout/stderr redirected to the Windows null device and other descriptors closed. This prevents the long-lived connector from inheriting the script output handles. Parent streams remain untouched. After updating, close any connector started by older code and restart WS Pro before testing auto-launch. This addresses a suspected handle-inheritance cause; a live WS Pro test is required to confirm resolution.

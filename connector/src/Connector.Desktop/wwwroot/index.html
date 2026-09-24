@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ACC Water Connector — Desktop</title>
-<link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="dashboard.js" defer></script>
+<link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="retrieval.js" defer></script><script src="dashboard.js" defer></script>
 </head>
 <body>
 <header><h1>ACC Water Connector</h1><span class="tag">Desktop · Phase 2</span></header>
@@ -46,7 +46,7 @@
 <p id="account-name">No Autodesk account connected</p>
 <p id="autodesk-message" role="status" aria-live="polite">Save your app settings to begin.</p>
 <div class="row-flex cloud-actions">
-<label>ACC account <select id="cloud-hub"></select></label>
+<label>ACC organization / hub <select id="cloud-hub"></select></label>
 <label>Project <select id="cloud-project"></select></label>
 <label>Top folder <select id="cloud-folder"></select></label>
 </div>
@@ -59,6 +59,43 @@
 <div class="upload-heading"><div><h2 id="upload-title" tabindex="-1">Upload model to ACC</h2><p>Choose where to save this model. Preparation runs locally before you publish.</p></div><button id="close-upload" class="btn">Close</button></div>
 <h3 id="upload-model"></h3><p id="upload-counts"></p><p id="upload-queue" role="status"></p>
 <p id="upload-preparation-summary" role="status">Checking local preparation...</p><div id="upload-destination"></div><details id="upload-validation"><summary>Model preparation and warnings</summary><ul id="upload-source-warnings"></ul><div id="upload-preparation"></div></details>
+</dialog>
+<dialog id="retrieval-dialog" aria-labelledby="retrieval-title">
+<h2 id="retrieval-title" tabindex="-1">Load from ACC</h2>
+<p>Target network: <strong id="retrieval-target"></strong></p>
+<p id="retrieval-owner"></p><p>Request: <span id="retrieval-request"></span></p>
+<p id="retrieval-status" role="status" aria-live="polite"></p>
+<details><summary>Autodesk connection settings</summary>
+<label class="setting">APS Client ID<input id="r-client" data-retrieval></label>
+<label class="setting">Registered callback<input id="r-callback" data-retrieval></label>
+<button id="r-settings" class="btn" data-retrieval>Save settings</button></details>
+<p id="r-account">Not connected</p>
+<button id="r-connect" class="btn" data-retrieval>Connect Autodesk</button>
+<button id="r-hubs" class="btn" data-retrieval>Load ACC accounts</button>
+<button id="r-cancel" class="btn" disabled>Cancel operation</button>
+<div class="retrieval-fields">
+<label>ACC organization / hub<select id="r-hub" data-retrieval></select></label>
+<label>Project<select id="r-project" data-retrieval></select></label>
+<label>Top folder<select id="r-root" data-retrieval></select></label>
+</div>
+<p id="r-path"></p><button id="r-back" class="btn" data-retrieval>Back to parent</button>
+<div id="r-children"></div>
+<label class="setting">Publication record<select id="r-item" data-retrieval></select></label>
+<label class="setting">Record version<select id="r-version" data-retrieval></select></label>
+<p class="muted">Only connector .publication.json records are listed. Their contents and associated source are checked automatically when opening. Approval is not verified.</p>
+<p id="r-warning" class="warning" role="status"></p>
+<button id="r-open" class="btn primary" disabled>Open in WS Pro</button>
+<p>Download, validation and target checks run automatically. You will confirm before any import.</p>
+<details id="r-technical"><summary>Opening details</summary>
+<p id="r-selected" role="status"></p>
+<p id="r-download-result" role="status"></p><div id="r-preflight-result" role="status"></div><p id="r-target-result" role="status"></p></details><details id="r-context"><summary>Source units and coordinates (when requested)</summary><fieldset><legend>Confirm source and target context</legend>
+<p>CSV field names are matched automatically to the installed WS Pro schema for nodes, fixed heads, reservoirs, pipes, pumps, pump stations and curve definitions. Structured records require a new export made with the updated script. Old object-description cells cannot be restored. No unit or coordinate conversion is performed.</p>
+<label class="setting">Native-unit evidence <input id="r-units" maxlength="512" placeholder="Verified native source and target units, including pipe diameter" /></label>
+<label class="setting">Coordinate-system evidence <input id="r-crs" maxlength="512" placeholder="Matching source/target CRS and elevation datum" /></label>
+<label><input type="checkbox" id="r-evidence" /> I verified these units and coordinate systems for this exact source and target.</label>
+
+</fieldset></details><p id="r-import-result" role="status"></p>
+<button id="close-retrieval" class="btn">Close request</button>
 </dialog>
 </body>
 </html>

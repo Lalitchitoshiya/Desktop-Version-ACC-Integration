@@ -6,6 +6,26 @@ using System.Text;
 using System.Text.Json;
 using Connector.Desktop.Bridge;
 
+if(args.Length==2 && args[0]=="--import") { await ImportChecks.RunAsync(args[1]); return; }
+if(args.Length==2 && args[0]=="--preflight-source")
+{
+    var plan=TypedCsvPreflight.Build(await File.ReadAllBytesAsync(args[1]));
+    Console.WriteLine(JsonSerializer.Serialize(new {plan.State,plan.Counts,blockerCodes=plan.Blockers.Select(x=>x.Code).Distinct(),blockedTables=plan.Blockers.Where(x=>x.Code=="unsupported_table").Select(x=>x.Table),plan.ImportEnabled},ExportInbox.Json));
+    return;
+}
+if (args.Length == 2 && args[0] == "--preflight") { await PreflightChecks.RunAsync(args[1]); return; }
+if (args.Length == 2 && args[0] == "--target") { await TargetChecks.RunAsync(args[1]); return; }
+if (args.Length == 2 && args[0] == "--download") { await DownloadChecks.RunAsync(args[1]); return; }
+if (args.Length == 2 && args[0] == "--picker")
+{
+    await PickerChecks.RunAsync(args[1]);
+    return;
+}
+if (args.Length == 2 && args[0] == "--retrieval")
+{
+    await RetrievalChecks.RunAsync(args[1]);
+    return;
+}
 if (args.Length == 2 && args[0] == "--autodesk")
 {
     await AutodeskChecks.RunAsync(args[1]);
