@@ -1,6 +1,5 @@
 # Explicit deployment metadata, keyed to database + network identity. Never infer CRS.
 require 'json'
-require 'base64'
 require_relative 'target_inspection'
 module CCTechModelContext
   def self.capture(app)

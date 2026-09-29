@@ -79,7 +79,6 @@ module CCTechDesktopExport
     FileUtils.mkdir_p(staging)
     export_path = File.join(staging, "#{request_id}.csv")
     rows = 0
-    unreadable_fields = 0
     begin
       # Keep sectioned CSV and preserve arrays/structures with versioned encoded cells.
       # Unreadable values abort export rather than silently replacing data with blanks.
@@ -115,7 +114,6 @@ module CCTechDesktopExport
             request = Net::HTTP::Post.new("/desktop/v1/exports/#{request_id}")
             request['Authorization'] = "Bearer #{token}"
             request['Content-Type'] = 'application/octet-stream'
-            request['X-Unreadable-Fields'] = unreadable_fields.to_s
             { 'X-Network-Name' => name, 'X-Source-Version' => version,
               'X-Client-Instance' => "wspro-#{Process.pid}", 'X-File-Name' => 'network.csv' }.each do |key, value|
               request[key] = URI.encode_www_form_component(value).gsub('+', '%20')
@@ -133,7 +131,6 @@ module CCTechDesktopExport
       raise "Desktop returned HTTP #{response.code}. Check its status and retry." unless response.code.to_i == 200
       receipt = JSON.parse(response.body)
       log.puts "LOCAL INSPECTION: #{receipt['state']} - #{rows} exported rows. Request #{request_id}."
-      log.puts "Warning: #{unreadable_fields} field value(s) could not be read." if unreadable_fields > 0
       log.puts 'Choose the ACC destination in the desktop upload popup. Preparation runs automatically; nothing is uploaded until you confirm Publish.'
     ensure
       File.delete(export_path) if File.file?(export_path)

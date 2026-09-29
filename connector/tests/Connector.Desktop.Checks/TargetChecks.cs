@@ -58,12 +58,6 @@ internal static class TargetChecks
         Check(await Post(new(challenge!.CheckId,Guid.NewGuid(),baseline))==HttpStatusCode.Conflict,"Wrong download binding rejected");
         Check(await Post(new(challenge.CheckId,source.DownloadId,baseline))==HttpStatusCode.OK,"Owner report accepted");
         var checkedTarget=await waiting;
-        await inbox.AcknowledgeTargetAsync(intent.RequestId,selection,source,checkedTarget,default);
-        var receipt=await inbox.GetForDesktopAsync(intent.RequestId,default);
-        Check(receipt.TargetReview?.Acknowledged==true && !receipt.ImportEnabled && !receipt.TargetVerified,
-            "Acknowledgement persists but never authorizes import");
-        Check(receipt.TargetReview!.SourceSha256==source.Sha256 && receipt.TargetReview.ExpiresAt>receipt.TargetReview.CheckedAt,
-            "Acknowledgement binds source checksum and expiration");
         Check(await inbox.PollTargetAsync(intent.RequestId,"owner",default) is null,"Completed challenge is not replayed");
         await inbox.SetSelectionAsync(intent.RequestId,selection,default);
         Check((await inbox.GetForDesktopAsync(intent.RequestId,default)).TargetReview is null,"Selection change invalidates target acknowledgement");

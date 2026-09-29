@@ -101,22 +101,4 @@ public sealed partial class RetrievalInbox
             try {pendingTargets.Remove(id);} finally {gate.Release();}
         }
     }
-    public async Task AcknowledgeTargetAsync(Guid id,RetrievalSelection selection,RetrievedSource download,
-        TargetSnapshot snapshot,CancellationToken ct)
-    {
-        await gate.WaitAsync(ct);
-        try
-        {
-            var record=await ReadAsync(id,ct) ?? throw new ExportRejectedException(404,"retrieval_not_found","Request unavailable.");
-            Validate(record.Intent);
-            if(record.State!="Downloaded" || record.Selection!=selection || record.Download!=download)
-                throw new ExportRejectedException(409,"stale_target","Target/source request changed.");
-            ValidateTarget(record.Intent.InitialTarget,snapshot);
-            var now=DateTimeOffset.UtcNow;
-            var review=new TargetReview(snapshot.Identity!,download.DownloadId,download.SourceVersionId,
-                download.Sha256,now,now.AddMinutes(2),true,"Target acknowledgement only; not import authorization");
-            await SaveAsync(record with {TargetReview=review},ct);
-        }
-        finally {gate.Release();}
-    }
 }

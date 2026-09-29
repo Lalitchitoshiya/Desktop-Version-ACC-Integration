@@ -66,7 +66,7 @@ class CCTechImportWorker
       payload=@prepared[id]
       raise 'Preflight data unavailable. No import attempted.' unless payload
       claim_id=nil
-      claim=lambda do |plan_hash,source_hash,target|
+      claim=lambda do |plan_hash,source_hash,_target|
         answer=JSON.parse(request('/import-claim',{'jobId'=>id,'planHash'=>plan_hash,
           'sourceHash'=>source_hash,'target'=>CCTechTargetInspection.snapshot(@app)}))
         claim_id=answer['claimId'] if answer['execute']==true
@@ -83,7 +83,7 @@ class CCTechImportWorker
       end
       begin
         result=CCTechTypedImport.run(payload[0],payload[1],@app,current['target'],claim,cancelled,payload[2])
-      rescue StandardError => e
+      rescue StandardError
         raise unless claim_id
         result={'state'=>'OutcomeUnknown','message'=>'Import interrupted after claim. Do not retry; inspect the target.'}
       end

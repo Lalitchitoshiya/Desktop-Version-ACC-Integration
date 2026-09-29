@@ -8,11 +8,8 @@ let retrievalAction = null;
 let retrievalContextBinding = null;
 let retrievalPending = false;
 let retrievalFolderTrail = [];
-let retrievalFolder = null;
 let retrievalBlocked = false;
 let retrievalFinished = false;
-let retrievalSelected = false;
-let retrievalDownloaded = false;
 let retrievalImportJob = null;
 let retrievalImportExpiry = 0;
 const r = id => document.getElementById(id);
@@ -40,26 +37,22 @@ function resetRetrieval() {
   r('r-context').open=false; r('r-context').hidden=true; r('r-technical').open=false; r('r-technical').hidden=true;
   retrievalImportJob=null; retrievalImportExpiry=0; r('r-evidence').checked=false; r('r-units').value=''; r('r-crs').value=''; r('r-import-result').textContent='';
   r('r-preflight-result').replaceChildren();
-  retrievalDownloaded=false; r('r-target-result').textContent='';
-  retrievalSelected=false; r('r-download-result').textContent='';
+  r('r-download-result').textContent='';
   for (const [id,label] of [['r-hub','Select account'],['r-project','Select project'],['r-root','Select top folder'],
     ['r-item','Select publication'],['r-version','Select exact record version']]) emptySelect(id,label);
   r('r-children').replaceChildren(); r('r-selected').textContent = ''; r('r-warning').textContent = '';
-  r('r-path').textContent = ''; retrievalFolderTrail = []; retrievalFolder = null; retrievalBlocked = false;
+  r('r-path').textContent = ''; retrievalFolderTrail = []; retrievalBlocked = false;
 }
 function rCommand(action, fields = {}) {
   if (!activeRetrieval || cloudBusy || retrievalPending) return;
   retrievalAction = action;
   retrievalOperation = String(Date.now()) + '-' + Math.random().toString(16).slice(2);
   retrievalPending = true; retrievalBlocked = false; r('r-open-message').textContent='';
-  const importing=['prepare-import','import','open'].includes(action);
+  const importing=action==='open';
   if(!importing) {retrievalContextBinding=null; r('r-evidence').checked=false; r('r-context').hidden=true; r('r-context-status').textContent='';r('r-recheck-context').hidden=true;}
   if(!importing) { retrievalImportJob=null; r('r-import-result').textContent=''; }
-  if(!importing && action !== 'download' && action !== 'check-target' && action !== 'preflight') retrievalSelected=false;
-  if(!importing && action !== 'check-target' && action !== 'preflight') retrievalDownloaded=false;
-  if(action !== 'preflight') r('r-target-result').textContent='';
-  if(action !== 'check-target') r('r-preflight-result').replaceChildren();
-  if(!importing && action !== 'preflight' && action !== 'check-target') {
+  r('r-preflight-result').replaceChildren();
+  if(!importing) {
     r('r-download-result').textContent='';
     r('r-selected').textContent='';
   }
@@ -85,7 +78,7 @@ function cancelRetrieval() {
 }
 function rOpenFolder(id, name, back = false) {
   if (!back) retrievalFolderTrail.push({id,name});
-  retrievalFolder = id; r('r-path').textContent = retrievalFolderTrail.map(x => x.name).join(' / ');
+  r('r-path').textContent = retrievalFolderTrail.map(x => x.name).join(' / ');
   r('r-children').replaceChildren(); emptySelect('r-item','Select publication'); emptySelect('r-version','Select exact record version');
   rCommand('contents', { folderId: id });
 }
@@ -191,22 +184,16 @@ window.chrome.webview.addEventListener('message', event => {
     retrievalFinished=['Committed','RolledBack','FailedBeforeWrite','OutcomeUnknown','Cancelled','Blocked'].includes(data.state);
     retrievalImportJob=data.state==='Ready'?data.jobId:null;
     retrievalImportExpiry=Date.parse(data.expiresAt);
-    if(['Committed','RolledBack','FailedBeforeWrite','OutcomeUnknown','Claimed'].includes(data.state)) { retrievalDownloaded=false; retrievalSelected=false; }
     if(data.state==='Blocked') {r('r-technical').hidden=false; r('r-technical').open=true;}
     r('r-import-result').textContent='Import state: '+data.state+'. '+(data.blockers||[]).join(' ')+' '+(data.result?.message||'')+(data.result?.state==='Committed'?' Verified and committed rows: '+data.result.rows+'. Save and inspect the network in WS Pro.':'');
     r('r-open-message').textContent=r('r-import-result').textContent;
     retrievalControls();
   }
-  if(data.type==='retrieval-target-reviewed') {
-    r('r-target-result').textContent='Target acknowledged: database '+data.identity.databaseGuid+', network '+data.identity.networkType+' / '+data.identity.networkId+'. '+data.tableCount+' tables checked empty. Target identity and empty-network checks are repeated automatically before import.';
-  }
   if(data.type==='retrieval-downloaded') {
-    retrievalDownloaded=true;
     const d=data.result;
     r('r-download-result').textContent='Downloaded and checksum verified: '+d.modelName+' / '+d.bytes+' bytes. Source version: '+d.sourceVersionId+'. SHA-256: '+d.sha256+'. Source verified. Target and compatibility checks run automatically before import.';
   }
   if(data.type==='retrieval-selected') {
-    retrievalSelected=true;
     const s=data.selection;
     r('r-selected').textContent='Selected: '+s.itemName+' / record version '+(s.versionNumber ?? '?')+
       '. Exact version ID: '+s.versionId+'. Approval: not verified. Source package validation and download are next.';
