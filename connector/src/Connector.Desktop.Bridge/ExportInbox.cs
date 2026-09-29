@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
-using Connector.Api.Metadata;
+using Connector.Core.Metadata;
 
 namespace Connector.Desktop.Bridge;
 

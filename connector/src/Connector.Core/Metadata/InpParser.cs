@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 /// <summary>
 /// EPANET INP parser producing the same metadata shape as the WS Pro CSV parser

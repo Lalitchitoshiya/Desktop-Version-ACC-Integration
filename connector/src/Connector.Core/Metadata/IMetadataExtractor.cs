@@ -1,4 +1,4 @@
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 public record MetadataResult(ModelMetadata? Metadata, string? ParseError);
 

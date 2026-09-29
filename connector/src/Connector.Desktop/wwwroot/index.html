@@ -7,12 +7,12 @@
 <link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="retrieval.js" defer></script><script src="dashboard.js" defer></script>
 </head>
 <body>
-<header><h1>ACC Water Connector</h1><span class="tag">Desktop · Phase 2</span></header>
+<header><h1>ACC Water Connector</h1><span class="tag">Desktop</span></header>
 <main>
 <section class="card">
 <h2>Local network inspection</h2>
 <p>Export a network using the WS Pro desktop toolbar action, or select an existing export.</p>
-<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Autodesk connection is available below for read-only access checks.</p>
+<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Connect Autodesk below to publish to ACC or load a published model.</p>
 <button id="choose" class="btn primary">Select CSV / INP export</button>
 <p id="status" role="status" aria-live="polite">Ready to receive an export from WS Pro.</p>
 </section>
@@ -30,7 +30,7 @@
 </section>
 <div id="autodesk-home"></div><section class="card" id="autodesk">
 <h2>Choose ACC destination</h2>
-<p class="muted">Connect an APS desktop/public-client app to browse ACC. Publishing requires extra Autodesk consent and destination confirmation. Download is not enabled yet. Local inspection works without signing in.</p>
+<p class="muted">Connect an APS desktop/public-client app to browse ACC. Publishing requires extra Autodesk consent and destination confirmation. Local inspection works without signing in.</p>
 <details><summary>Account connection settings</summary>
 <label class="setting">APS Client ID <input id="client-id" autocomplete="off" maxlength="256" placeholder="Public-client app ID — no secret"></label>
 <label class="setting">Registered callback URL <input id="redirect-uri" autocomplete="off" value="http://localhost:49157/oauth/callback"></label>

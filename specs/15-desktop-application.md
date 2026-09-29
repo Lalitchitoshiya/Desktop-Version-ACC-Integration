@@ -38,7 +38,7 @@ The existing functional requirements remain a future backlog. This module overri
 - [Desktop project](../connector/src/Connector.Desktop/Connector.Desktop.csproj): WPF application lifecycle and WebView2 inspection screen.
 - [Bridge](../connector/src/Connector.Desktop.Bridge/DesktopBridge.cs): local HTTP, session auth, capabilities, export receipt and activation.
 - [Inbox](../connector/src/Connector.Desktop.Bridge/ExportInbox.cs): bounded receive, checksum, conflict detection and saved inspection results.
-- [Core](../connector/src/Connector.Core/Connector.Core.csproj): four parser/model/interface files moved from the API project. Existing namespace retained to avoid unrelated caller changes.
+- [Core](../connector/src/Connector.Core/Connector.Core.csproj): parser/model/interface files moved from the former API project; namespace renamed to Connector.Core.Metadata on 2026-09-29 after the server was removed.
 - [Ruby action](../plugins/infoworks-wspro/export_to_desktop.rb): independent local action. The legacy server upload/download scripts were removed on 2026-09-29.
 - [Run guide](../connector/src/Connector.Desktop/README.md): runtime prerequisites and operator steps.
 

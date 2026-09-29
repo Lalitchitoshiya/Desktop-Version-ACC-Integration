@@ -1,15 +1,15 @@
 using System.Globalization;
 
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 /// <summary>
 /// Lightweight geometry-only extraction (id, x, y, type per node; endpoints per link) —
 /// separate from ModelMetadata, which only stores aggregate counts (specs/13). Used by
-/// the DXF writer (specs/14-cad-visualization.md) to build a real network drawing; never
+/// IfcWriter to build the viewable network model during publication preparation; never
 /// persisted itself.
 /// </summary>
-// Elevation/Length/Diameter/Material carried through for XDATA embedding (specs/14
-// CAD visualization follow-up: "Embed real attributes into the DXF") — the DXF's own
+// Elevation/Length/Diameter/Material are carried through as properties on the viewable
+// model elements — the viewable's own
 // drawing-space distance between node coordinates is NOT the real pipe length (EPANET/
 // WS Pro plan coordinates are schematic, not true-to-scale), so the real values must be
 // attached as data, not inferred from geometry.
@@ -54,7 +54,7 @@ public static class NetworkGraphExtractor
     };
     private static readonly HashSet<string> LinkTables = ["wn_pipe", "wn_valve", "wn_float_valve", "wn_non_return_valve", "wn_pst", "wn_meter"];
 
-    /// <summary>Returns null if the format/content isn't recognized — caller skips DXF generation.</summary>
+    /// <summary>Returns null if the format/content isn't recognized — caller skips viewable generation.</summary>
     public static async Task<NetworkGraph?> ExtractAsync(Stream content, string fileName, CancellationToken ct)
     {
         using var reader = new StreamReader(content);
@@ -99,7 +99,7 @@ public static class NetworkGraphExtractor
             // Nested structures serialise as "#<WSStructure:0x0001ee73e70410>" — a Ruby
             // object reference the exporter's v.to_s could not walk (pump curves,
             // customer points, demand profiles). It is noise, not data; reaching the
-            // real contents needs a change in upload_to_acc.rb, not here.
+            // real contents is handled by the CCTECH_JSON_V1 encoding in export_to_desktop.rb.
             if (value.StartsWith("#<", StringComparison.Ordinal)) continue;
             bag.Add(new GraphProperty(name, value));
         }
@@ -167,7 +167,7 @@ public static class NetworkGraphExtractor
     // This is exactly the gap that made WS Pro (1609.34 m, correctly converted) and the
     // ACC DXF label (previously "5280m" — actually feet, never converted) disagree.
     // Flagged as a known limitation in specs/13-metadata-schema.md parseWarnings before
-    // it became visible in the drawn labels; fixed here for the DXF/graph path.
+    // it became visible in the drawn labels; fixed here for the graph/viewable path.
     private static readonly HashSet<string> UsCustomaryFlowUnits = new(StringComparer.OrdinalIgnoreCase)
         { "CFS", "GPM", "MGD", "IMGD", "AFD" };
     private const double FeetToMeters = 0.3048;

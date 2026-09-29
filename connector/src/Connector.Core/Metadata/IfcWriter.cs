@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using G = Connector.Api.Metadata.PropertyCatalogue.Group;
+using G = Connector.Core.Metadata.PropertyCatalogue.Group;
 
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 /// <summary>
 /// Writes a NetworkGraph as an IFC4 STEP file (specs/14-cad-visualization.md, Track B).
