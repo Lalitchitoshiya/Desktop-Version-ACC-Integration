@@ -10,7 +10,7 @@ Development environment: Windows x64, .NET SDK 10.0.400, .NET 10 runtime, Micros
 
 | Check | Requirements | Result |
 |---|---|---|
-| Existing server baseline | P1.2 | Builds before changes. Existing OpenAPI vulnerability and ASP.NET analyzer warnings observed. |
+| Existing server baseline (historical; server removed 2026-09-29) | P1.2 | Builds before changes. Existing OpenAPI vulnerability and ASP.NET analyzer warnings observed. |
 | Shared library + desktop/server build | P1.1–2 | Builds with shared metadata library and standalone desktop projects. Parser source moved without behavioural edits. |
 | Local integration suite | P1.3–8 | 23 checks passed using real loopback HTTP and synthetic data: missing/wrong credentials, Origin/Host/dev-header rejection, local-only capability, activation dispatch, 2 nodes/1 link, warning retention, duplicate/conflicting requests, invalid/empty data, unreadable fields, traversal, exact receipt lookup, disk reload, interrupted receive, streaming size limit, and content-type rejection. |
 | WPF/WebView2 smoke | P1.1, P1.3, P1.11 | Actual window loads local HTML/JS/CSS; receipt displays 2 recognized nodes / 1 link; HTML-like name remains text; external navigation blocked; screenshot captured and visually inspected. |

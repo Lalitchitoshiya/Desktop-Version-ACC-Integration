@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Connector.Api/Connector.Api.csproj" />
     <Project Path="src/Connector.Core/Connector.Core.csproj" />
     <Project Path="src/Connector.Autodesk/Connector.Autodesk.csproj" />
     <Project Path="src/Connector.Desktop.Bridge/Connector.Desktop.Bridge.csproj" />
