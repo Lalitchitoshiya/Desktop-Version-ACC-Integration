@@ -9,7 +9,7 @@ public sealed record ImportRow(string Table, string Key, Dictionary<string,objec
 public sealed record ImportIssue(string Code, string Table, string Field, int Rows, string Message);
 public sealed record ImportPlan(string MappingVersion, string SourceSha256, string PlanSha256, string State,
     Dictionary<string,int> Counts, ImportRow[] Rows, ImportIssue[] Blockers, ImportIssue[] Exclusions,
-    string UnitsPolicy, bool ImportEnabled = false);
+    string UnitsPolicy);
 
 // Source validation retains scalar candidates; Ruby matches installed destination schema before writes.
 public static class TypedCsvPreflight

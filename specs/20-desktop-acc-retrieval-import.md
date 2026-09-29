@@ -477,3 +477,17 @@ publication into new empty network D14 (request 5848e5a6-7983-4e18-a40c-4f529f95
 reported Committed with 90 verified rows: created 1 transfer node, 34 nodes,
 1 reservoir, 40 pipes; reused 6 valve and 8 PRD curves. Persistence after save/reopen
 is recorded separately. Earlier D6/D9 OutcomeUnknown journals remain unresolved (Step 7).
+
+
+### Protocol cleanup (2026-09-29)
+- Capabilities now return only the flags Ruby reads: `retrievalHandoff`, `retrievalTargetCheck`
+  and `retrievalImportProtocol` (all true). `localInspection`, `maxBytes`, `accConnected` and the
+  obsolete `retrievalImport=false` were removed. `open_from_acc.rb` reuses the capabilities
+  fetched during connection instead of requesting them twice.
+- `GET /desktop/v1/exports/{id}` and `GET /desktop/v1/retrievals/{id}` were removed; no Ruby
+  script used them. Receipts remain owner-checked inside the desktop process.
+- The import-job poll no longer accepts an empty body; only literal `null` means "no job yet".
+  An empty or malformed body fails without writes.
+- `ImportPlan.ImportEnabled` was removed; import authority is the per-job confirmation and claim.
+- Semicolon-separated numeric arrays are still parsed: desktop exports before `CCTECH_JSON_V1`
+  used that form and such publications remain in ACC.

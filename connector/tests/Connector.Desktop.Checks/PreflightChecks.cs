@@ -21,7 +21,7 @@ internal static class PreflightChecks
   Check(!context.Matches(context with {ProfileRevision=null}),"Unconfigured target context cannot authorize automatic matching");
   Malformed(ModelContext.Prefix+"invalid!\n"+valid,"Malformed context rejected");
   var plan=Plan(valid);
-  Check(plan.State=="PreflightPassed" && plan.Rows.Length==3 && !plan.ImportEnabled,"Typed node/pipe subset passes without authorizing import");
+  Check(plan.State=="PreflightPassed" && plan.Rows.Length==3,"Typed node/pipe subset passes without authorizing import");
   Check(plan.Rows[0].Table=="wn_node" && plan.Rows[2].Table=="wn_pipe","Nodes precede dependent pipes");
   Check(plan.Rows[0].Values["x"] is double && plan.Rows[0].Values["node_id"] is string,"Plan preserves numeric and identifier types");
   Check(plan.PlanSha256==Plan(valid).PlanSha256,"Deterministic plan hash");

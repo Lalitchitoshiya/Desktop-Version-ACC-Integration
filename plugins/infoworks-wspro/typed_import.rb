@@ -57,7 +57,8 @@ module CCTechTypedImport
       end
       {'kind'=>'structure','rows'=>rows}
     elsif type.start_with?('Array:')
-      # Older exports retained numeric array contents but replaced commas with semicolons.
+      # Desktop exports before CCTECH_JSON_V1 (commits 6b67601/fb36639) wrote arrays with commas
+      # replaced by semicolons; publications made then remain in ACC, so keep parsing them.
       if value.is_a?(String) && value.start_with?('[')
         value={'kind'=>'array','values'=>JSON.parse(value.tr(';',','))}
       end

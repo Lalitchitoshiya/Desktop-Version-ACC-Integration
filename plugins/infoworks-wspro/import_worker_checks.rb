@@ -41,11 +41,9 @@ module CCTechWorkerChecks
     begin
       http=Http.new;app=CCTechImportChecks::App.new('')
       worker=CCTechImportWorker.new(http,'fixture','request-fixture','owner',app,root)
-      ['', '   ', 'null'].each do |body|
-        http.job_body=body
-        check.call(worker.tick.nil? && app.current_network.begins==0,"Idle job response #{body.inspect} waits without writes")
-      end
-      ['broken', '{}', '[]'].each do |body|
+      http.job_body='null'
+      check.call(worker.tick.nil? && app.current_network.begins==0,'Idle job response null waits without writes')
+      ['', '   ', 'broken', '{}', '[]'].each do |body|
         http.job_body=body
         rejected=false
         begin;worker.tick;rescue RuntimeError;rejected=true;end

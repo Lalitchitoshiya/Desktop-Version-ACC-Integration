@@ -25,7 +25,7 @@ if(args.Length==2 && args[0]=="--import") { await ImportChecks.RunAsync(args[1])
 if(args.Length==2 && args[0]=="--preflight-source")
 {
     var plan=TypedCsvPreflight.Build(await File.ReadAllBytesAsync(args[1]));
-    Console.WriteLine(JsonSerializer.Serialize(new {plan.State,plan.Counts,blockerCodes=plan.Blockers.Select(x=>x.Code).Distinct(),blockedTables=plan.Blockers.Where(x=>x.Code=="unsupported_table").Select(x=>x.Table),plan.ImportEnabled},ExportInbox.Json));
+    Console.WriteLine(JsonSerializer.Serialize(new {plan.State,plan.Counts,blockerCodes=plan.Blockers.Select(x=>x.Code).Distinct(),blockedTables=plan.Blockers.Where(x=>x.Code=="unsupported_table").Select(x=>x.Table) },ExportInbox.Json));
     return;
 }
 if (args.Length == 2 && args[0] == "--preflight") { await PreflightChecks.RunAsync(args[1]); return; }
@@ -103,7 +103,7 @@ foreach (var pair in new[] { ("Origin", "https://untrusted.example"), ("X-Dev-Us
 using (var response = await http.GetAsync("/desktop/v1/capabilities"))
 {
     using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-    Check(response.IsSuccessStatusCode && !json.RootElement.GetProperty("accConnected").GetBoolean(), "Report local-only capability");
+    Check(response.IsSuccessStatusCode && json.RootElement.GetProperty("retrievalImportProtocol").GetBoolean() && !json.RootElement.TryGetProperty("accConnected", out _), "Report only capabilities Ruby uses");
 }
 var activated = false;
 bridge.ActivateRequested += () => activated = true;
@@ -147,7 +147,7 @@ using (var request = Export(Guid.NewGuid()))
     Check(response.StatusCode == HttpStatusCode.BadRequest, "Reject path traversal");
 }
 using (var response = await http.GetAsync($"/desktop/v1/exports/{Guid.NewGuid()}"))
-    Check(response.StatusCode == HttpStatusCode.NotFound, "No unrelated-request fallback");
+    Check(response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, "Export receipts are not readable over HTTP");
 var restored = await new ExportInbox(workspace).FindAsync(id);
 Check(restored?.Metadata?.Network.Nodes.Total == 2, "Restore receipt from disk");
 Check(!Directory.EnumerateFiles(workspace.Exports, "*.partial").Any(), "No incomplete staging after finished requests");

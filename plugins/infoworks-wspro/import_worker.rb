@@ -27,9 +27,6 @@ class CCTechImportWorker
   end
   def job
     body=request('/import-job')
-    # Older desktop builds return an empty HTTP 200 while no job exists.
-    # Only this read-only poll permits an empty response; claims remain strict.
-    return nil if body.strip.empty?
     current=JSON.parse(body)
     raise 'Desktop returned an invalid import-job response.' unless current.nil? || (current.is_a?(Hash) && current['jobId'].is_a?(String) && current['state'].is_a?(String))
     current

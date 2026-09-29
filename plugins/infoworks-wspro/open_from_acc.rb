@@ -33,7 +33,7 @@ module CCTechDesktopRetrieval
     request['Authorization'] = "Bearer #{token}"
     response = http.request(request)
     raise 'Desktop session is unavailable.' unless response.code.to_i == 200
-    [http, token]
+    [http, token, JSON.parse(response.body)]
   end
 
   def self.run
@@ -70,12 +70,7 @@ module CCTechDesktopRetrieval
       end
       raise 'Desktop is unavailable. Close any older connector, then run this script again.' unless connection
     end
-    http, token = connection
-    capabilities_request = Net::HTTP::Get.new('/desktop/v1/capabilities')
-    capabilities_request['Authorization'] = "Bearer #{token}"
-    capabilities_response = http.request(capabilities_request)
-    raise 'Unable to read desktop capabilities.' unless capabilities_response.code.to_i == 200
-    capabilities = JSON.parse(capabilities_response.body)
+    http, token, capabilities = connection
     unless capabilities['retrievalHandoff'] == true && capabilities['retrievalTargetCheck'] == true && capabilities['retrievalImportProtocol'] == true
       raise 'This connector build does not support Load from ACC handoff. Close it and use the updated desktop executable.'
     end
