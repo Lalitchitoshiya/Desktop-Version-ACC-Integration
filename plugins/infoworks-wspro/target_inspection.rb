@@ -1,5 +1,21 @@
 # Read-only target inspection, compatible with embedded Ruby 2.4.
+require 'digest'
+require 'json'
+require_relative 'csv_values'
 module CCTechTargetInspection
+  CURVE_TABLES = ['wn_valve_curve','wn_prd_curve'].freeze
+  def self.curves(net, name)
+    fields=net.table(name).fields.sort_by { |f| f.name }
+    records=net.row_objects(name).map do |row|
+      fields.each_with_object({}) { |field, result| result[field.name]=CCTechCsvValues.capture(field,row[field.name]) }
+    end
+    ids=records.map { |r| r['curve_id'] }
+    raise "Invalid or duplicate curve ID in #{name}" unless ids.all? { |id| id.is_a?(String) && !id.empty? } && ids.uniq.length==ids.length
+    records.sort_by { |r| r['curve_id'] }
+  end
+  def self.curve_hash(net,name)
+    Digest::SHA256.hexdigest(JSON.generate(curves(net,name))).upcase
+  end
   def self.identity(app)
     net = app.current_network
     raise 'No active network' if net.nil?
@@ -31,7 +47,15 @@ module CCTechTargetInspection
         rescue StandardError
           result['errors'] << "Cannot count target table #{name}"
         end
-        result['tables'] << {'name'=>name, 'rows'=>rows}
+        entry={'name'=>name, 'rows'=>rows}
+        if rows && rows>0 && CURVE_TABLES.include?(name)
+          begin
+            entry['curveFingerprint']=curve_hash(net,name)
+          rescue StandardError => e
+            result['errors'] << "Cannot inspect target curves #{name}: #{e.message}"
+          end
+        end
+        result['tables'] << entry
       end
       raise 'Active target changed during inspection' unless identity(app) == result['identity']
       raise 'Table schema changed during inspection' unless app.current_network.table_names.sort == names.sort

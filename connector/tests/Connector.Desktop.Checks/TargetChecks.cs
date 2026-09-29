@@ -28,6 +28,10 @@ internal static class TargetChecks
         Reject(baseline with {Tables=baseline.Tables.Select(x=>x with {Rows=x.Name=="wn_curve"?null:0}).ToArray()},"Unknown table count blocks");
         Reject(baseline with {Tables=baseline.Tables.Skip(1).ToArray()},"Missing schema table blocks");
         Reject(baseline with {Identity=null},"No stable identity blocks");
+        var curves=baseline with {Tables=[..baseline.Tables,new TargetTable("wn_valve_curve",6,new string('A',64)),new TargetTable("wn_prd_curve",8,new string('B',64))]};
+        RetrievalInbox.ValidateTarget(curves,curves);Check(true,"D5-shaped curve baseline allowed for Ruby content comparison");
+        foreach(var changedCurve in new[]{curves with {Tables=curves.Tables.Select(t=>t.Name=="wn_valve_curve"?t with {CurveFingerprint=new string('C',64)}:t).ToArray()},curves with {Tables=curves.Tables.Select(t=>t.Name=="wn_prd_curve"?t with {Rows=0}:t).ToArray()},curves with {Tables=curves.Tables.Select(t=>t.Name=="wn_prd_curve"?t with {CurveFingerprint=null}:t).ToArray()}})
+        {try{RetrievalInbox.ValidateTarget(curves,changedCurve);throw new Exception("Curve mutation accepted");}catch(ExportRejectedException){Check(true,"Changed or unverified curve baseline blocks");}}
         var intent=new RetrievalIntent(Guid.NewGuid(),"owner",Environment.ProcessId,
             System.Diagnostics.Process.GetCurrentProcess().SessionId,"Target","temporary","fixture",baseline);
         await inbox.RegisterAsync(intent,default);

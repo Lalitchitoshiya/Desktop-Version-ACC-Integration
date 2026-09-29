@@ -78,6 +78,7 @@ public class WsProMetadataExtractor : IMetadataExtractor
         string? line;
         while ((line = await reader.ReadLineAsync(ct)) is not null)
         {
+            if (line.StartsWith("## cctech-context=", StringComparison.Ordinal)) continue;
             if (line.StartsWith("## table=", StringComparison.Ordinal))
             {
                 currentTable = line["## table=".Length..].Trim();

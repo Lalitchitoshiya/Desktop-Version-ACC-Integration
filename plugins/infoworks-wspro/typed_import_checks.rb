@@ -29,7 +29,7 @@ module CCTechImportChecks
     def table(name); Table.new(@schema.fetch(name).map { |k,v| Field.new(k,v) }); end
     def new_row_object(table); Row.new(self,table); end
     def transaction_begin; @begins+=1; end
-    def transaction_commit; @commits+=1; raise 'Lost commit reply' if @fault=='commit'; end
+    def transaction_commit; @commits+=1; raise 'Lost commit reply' if @fault=='commit'; @data['wn_node'].first['x']=999 if @fault=='post-commit'; end
     def transaction_rollback
       @rollbacks+=1;raise 'Rollback failure' if @fault=='rollback'
       @data.each_value(&:clear)
@@ -60,6 +60,9 @@ module CCTechImportChecks
       result=CCTechTypedImport.run(JSON.generate(plan),source,app,expected,lambda { |*args| true },lambda {false})
       check.call(result['state']=='RolledBack' && app.current_network.data.values.all?(&:empty?) && app.current_network.commits==0,"#{fault} restores empty target")
     end
+    app=App.new('post-commit')
+    result=CCTechTypedImport.run(JSON.generate(plan),source,app,expected,lambda { |*args| true },lambda {false})
+    check.call(result['state']=='OutcomeUnknown' && app.current_network.commits==1 && app.current_network.rollbacks==1,'Post-commit mismatch never claims success or retries')
     app=App.new('commit')
     result=CCTechTypedImport.run(JSON.generate(plan),source,app,expected,lambda { |*args| true },lambda {false})
     check.call(result['state']=='OutcomeUnknown' && app.current_network.rollbacks==1,'Uncertain commit is never described as rolled back')
@@ -99,6 +102,69 @@ module CCTechImportChecks
       raise 'Missing rollback executed'
     rescue StandardError => e
       check.call(e.message.include?('transaction method unavailable') && app.current_network.begins==0,'Missing rollback method blocks before mutation')
+    end
+    transfer_plan=Marshal.load(Marshal.dump(plan))
+    transfer_plan['rows'][0]['table']='wn_transfer_node'
+    transfer_plan['rows'][0]['values']['z_flag']='#I'
+    make_transfer=lambda do |fault|
+      a=App.new(fault);n=a.current_network
+      n.schema['wn_transfer_node']=n.schema['wn_node'].merge('z_flag'=>'Flag')
+      n.data['wn_transfer_node']=[]
+      a
+    end
+    app=make_transfer.call('')
+    result=CCTechTypedImport.run(JSON.generate(transfer_plan),source,app,expected,lambda{|*a|true},lambda{false})
+    check.call(result['state']=='Committed' && result['created']['wn_transfer_node']==1 && app.current_network.data['wn_transfer_node'].first['z_flag']=='#I','Transfer node and connected pipe commit with verified scalar values and flags')
+    ordered=Marshal.load(Marshal.dump(transfer_plan));ordered['rows'].reverse!
+    order=CCTechTypedImport.validate_plan!(ordered,source,make_transfer.call(''),expected).map { |r| r['table'] }
+    check.call(order.index('wn_transfer_node')<order.index('wn_pipe'),'Ruby places transfer node before dependent pipe even with reversed source order')
+    missing=Marshal.load(Marshal.dump(transfer_plan));missing['rows'].last['values']['us_node_id']='Missing'
+    begin
+      CCTechTypedImport.validate_plan!(missing,source,make_transfer.call(''),expected);raise 'Missing endpoint accepted'
+    rescue StandardError=>e
+      check.call(e.message.include?('Unresolved pipe endpoint'),'Ruby still rejects missing endpoints with transfer nodes')
+    end
+    ['readback','second-write'].each do |fault|
+      app=make_transfer.call(fault)
+      result=CCTechTypedImport.run(JSON.generate(transfer_plan),source,app,expected,lambda{|*a|true},lambda{false})
+      check.call(result['state']=='RolledBack' && app.current_network.data.values.all?(&:empty?),"Transfer-node #{fault} restores target")
+    end
+    app=make_transfer.call('')
+    bad=Marshal.load(Marshal.dump(transfer_plan));bad['rows'][1]['values']['node_id']='N1'
+    begin
+      CCTechTypedImport.validate_plan!(bad,source,app,expected);raise 'Duplicate transfer identity accepted'
+    rescue StandardError=>e
+      check.call(e.message.include?('Duplicate node identity across types'),'Ruby rejects duplicate node identity across transfer and ordinary nodes')
+    end
+    app=make_transfer.call('')
+    bad=Marshal.load(Marshal.dump(transfer_plan));bad['rows'][0]['values']['unknown_field']='populated'
+    begin
+      CCTechTypedImport.validate_plan!(bad,source,app,expected);raise 'Unknown transfer field accepted'
+    rescue StandardError=>e
+      check.call(e.message.include?('Field does not exist') && app.current_network.begins==0,'Unknown populated transfer field blocks before transaction')
+    end
+    app=make_transfer.call('')
+    n=app.current_network
+    original_new=n.method(:new_row_object)
+    n.define_singleton_method(:new_row_object) do |table|
+      raise 'Dependent pipe created too early' if table=='wn_pipe' && @data['wn_transfer_node'].empty?
+      row=original_new.call(table)
+      if table=='wn_transfer_node'
+        row.define_singleton_method(:[]=) { |key,value| raise 'Injected transfer assignment rejection' if key=='z'; @values[key]=value }
+      end
+      row
+    end
+    result=CCTechTypedImport.run(JSON.generate(transfer_plan),source,app,expected,lambda{|*a|true},lambda{false})
+    check.call(result['state']=='RolledBack' && result['message'].include?('wn_transfer_node.z') && n.data.values.all?(&:empty?),'Rejected transfer assignment names the field and rolls back')
+    # The WS Pro UI drops an open transaction when GC runs; writes must see GC paused.
+    gc_disabled=lambda { was=GC.disable; GC.enable unless was; was }
+    ['','write'].each do |fault|
+      app=App.new(fault); n=app.current_network; states=[]
+      original_new=n.method(:new_row_object)
+      n.define_singleton_method(:new_row_object) { |table| states << gc_disabled.call; original_new.call(table) }
+      result=CCTechTypedImport.run(JSON.generate(plan),source,app,expected,lambda{|*a|true},lambda{false})
+      check.call(!states.empty? && states.all? && !gc_disabled.call && ['Committed','RolledBack'].include?(result['state']),
+        "GC stays paused during transaction writes and resumes after #{fault.empty? ? 'commit' : 'rollback'}")
     end
     puts "#{checks} mock transaction checks passed. This does not validate real WS Pro transaction semantics."
   end

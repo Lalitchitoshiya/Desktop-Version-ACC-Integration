@@ -11,6 +11,15 @@ internal static class PreflightChecks
   void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS: "+name);count++;}
   void Block(string csv,string code,string name)=>Check(Plan(csv).Blockers.Any(x=>x.Code==code),name);
   void Malformed(string csv,string name){try{Plan(csv);throw new Exception("Accepted "+name);}catch(InvalidDataException){Check(true,name);}}
+  var context=new ModelContext("wspro-native","LOCAL:D3","LOCAL:D3-height","verified-1");
+  var header=ModelContext.Prefix+Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(context,ExportInbox.Json))+"\n";
+  Check(Plan(header+valid).State=="PreflightPassed","Context header preserves sectioned CSV parsing");
+  Check(ModelContext.Read(Encoding.UTF8.GetBytes(header+valid))!.Matches(context),"Identical configured native context matches");
+  Check(!context.Matches(context with {CoordinateSystem="OTHER"}),"Different coordinate systems do not match");
+  Check(!context.Matches(context with {ElevationDatum="OTHER"}),"Different elevation datums do not match");
+  Check(!context.Matches(context with {UnitMode="user"}),"Display/user unit context does not match native data");
+  Check(!context.Matches(context with {ProfileRevision=null}),"Unconfigured target context cannot authorize automatic matching");
+  Malformed(ModelContext.Prefix+"invalid!\n"+valid,"Malformed context rejected");
   var plan=Plan(valid);
   Check(plan.State=="PreflightPassed" && plan.Rows.Length==3 && !plan.ImportEnabled,"Typed node/pipe subset passes without authorizing import");
   Check(plan.Rows[0].Table=="wn_node" && plan.Rows[2].Table=="wn_pipe","Nodes precede dependent pipes");
@@ -37,6 +46,16 @@ internal static class PreflightChecks
   var reservoir="## table=wn_reservoir\ntable,node_id,x,y\nwn_reservoir,R1,4,5\n";
   Check(Plan(valid.Replace("wn_pipe,N1,N2","wn_pipe,N1,R1")+reservoir).State=="PreflightPassed","Pipe endpoint resolves to reservoir node type");
   Block(valid+reservoir.Replace("R1","N1"),"duplicate_id","Duplicate node across tables blocked");
+  var transfer="## table=wn_transfer_node\ntable,node_id,x,y,z,z_flag\nwn_transfer_node,T1,6,7,8,#I\n";
+  var withTransfer=valid.Replace("wn_pipe,N1,N2","wn_pipe,T1,N2")+transfer;
+  var transferPlan=Plan(withTransfer);
+  Check(transferPlan.State=="PreflightPassed" && transferPlan.Rows.Single(x=>x.Table=="wn_transfer_node").Values["node_id"]!.Equals("T1"),"Transfer-node endpoint resolves across sections");
+  Check(Array.FindIndex(transferPlan.Rows,x=>x.Table=="wn_transfer_node")<Array.FindIndex(transferPlan.Rows,x=>x.Table=="wn_pipe"),"Transfer node precedes connected pipe");
+  Check((string)transferPlan.Rows.Single(x=>x.Table=="wn_transfer_node").Values["z_flag"]! =="#I","Transfer-node flags retained for schema validation");
+  Block(valid+transfer.Replace("T1","N1"),"duplicate_id","Transfer node cannot duplicate an ordinary node identity");
+  Block(withTransfer.Replace("T1,6,7,8","T1,NaN,7,8"),"invalid_number","Nonfinite transfer-node coordinate blocks");
+  Block(withTransfer.Replace("T1,6,7,8","T1,6,7,"),"required_field","Missing transfer-node elevation blocks");
+  Block(withTransfer.Replace("wn_pipe,T1,N2","wn_pipe,Missing,N2"),"missing_endpoint","Unknown endpoint still blocks with transfer-node support");
   var blanks=Plan(valid.Replace(",x,y,z",",x,y,z,notes").Replace("N1,0,1,2","N1,0,1,2,").Replace("N2,3,4,5","N2,3,4,5,"));
   Check(blanks.State=="PreflightPassed" && blanks.Exclusions.Single().Rows==2,"Blank unmapped fields counted as exclusions");
   var empty=Plan(valid+"## table=wn_unused\ntable,id\n");

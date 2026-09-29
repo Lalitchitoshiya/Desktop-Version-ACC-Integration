@@ -6,6 +6,21 @@ using System.Text;
 using System.Text.Json;
 using Connector.Desktop.Bridge;
 
+if(args.Length==2 && args[0]=="--transfer-source")
+{
+    var bytes=await File.ReadAllBytesAsync(args[1]);
+    var unconfirmed=TypedCsvPreflight.Build(bytes);
+    if(unconfirmed.Blockers.Any(x=>x.Code!="units_crs_unverified"))throw new Exception("Unexpected Net2 source blocker");
+    // Parser test only: true does not save an attestation or authorize a live import.
+    var plan=TypedCsvPreflight.Build(bytes,true);
+    if(plan.State!="PreflightPassed" || plan.Rows.Length!=90 || plan.Counts["wn_transfer_node"]!=1 || plan.Counts["wn_node"]!=34 || plan.Counts["wn_reservoir"]!=1 || plan.Counts["wn_pipe"]!=40)throw new Exception("Net2 fixture counts or preflight changed");
+    var transfer=Array.FindIndex(plan.Rows,x=>x.Table=="wn_transfer_node" && x.Values["node_id"]!.Equals("1"));
+    var connected=Array.FindIndex(plan.Rows,x=>x.Table=="wn_pipe" && x.Values["us_node_id"]!.Equals("1") && x.Values["ds_node_id"]!.Equals("2"));
+    if(transfer<0 || connected<=transfer)throw new Exception("Net2 transfer-node order/endpoint mismatch");
+    Console.WriteLine("PASS: supplied D8/Net2 CSV: 90 source rows, transfer node 1 before pipe 1 -> 2, no unsupported-table or missing-endpoint blockers. Units/context confirmation remains required. No WS Pro or ACC writes.");
+    return;
+}
+if(args.Length==2 && args[0]=="--context") { await ModelContextChecks.RunAsync(args[1]); return; }
 if(args.Length==2 && args[0]=="--import") { await ImportChecks.RunAsync(args[1]); return; }
 if(args.Length==2 && args[0]=="--preflight-source")
 {

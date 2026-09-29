@@ -165,3 +165,69 @@ Acceptance: exact selected versions are preserved; no individual step buttons ex
 
 ### WS Pro output-file sharing violation
 Both Ruby entry points launch the desktop process with child stdin/stdout/stderr redirected to the Windows null device and other descriptors closed. This prevents the long-lived connector from inheriting the script output handles. Parent streams remain untouched. After updating, close any connector started by older code and restart WS Pro before testing auto-launch. This addresses a suspected handle-inheritance cause; a live WS Pro test is required to confirm resolution.
+
+
+### Configured model context for automatic import checks
+Fresh exports contain WS Pro native-unit provenance. Where runtime CRS discovery is unavailable, an administrator can configure verified per-network context in `%LOCALAPPDATA%/CCTech/AccWaterConnectorDesktop/model-contexts.json`:
+
+```json
+{"profiles":[{"target":{"databaseGuid":"<actual GUID, lowercase without braces>","networkType":"<actual model type>","networkId":123},"coordinateSystem":"<verified CRS or uniquely named local reference>","elevationDatum":"<verified height reference>","profileRevision":"<configuration revision>"}]}
+```
+
+Use actual identities from `session-<id>/wspro-capabilities.json`, never names alone. Configure the original source and intended target separately after checking their actual settings. The profile is explicit configuration, not a live GeoPlan reading; update it whenever the network's coordinate settings change. No default profile is installed. Matching source export metadata and current target profile skip routine technical entry; old exports require re-export or manual evidence.
+
+Readback now runs after commit as well as before it. A post-commit verification failure reports OutcomeUnknown and prevents retries. Ruby waits while the request is active, and exits on blocked/cancelled/completed jobs. Automatic GeoPlan refresh and a real D3-to-D2 import still need live validation.
+
+
+Target curves: Open in WS Pro accepts targets with no network objects and readable
+valve/PRD curve definitions. Curves match by ID and full supported contents; identical
+records are reused, missing definitions created, conflicts reported beside Open.
+Original curves are fingerprinted throughout the request and preserved across trial
+and failure rollback. Restart WS Pro after updating Ruby helpers to clear cached
+modules. Actual D5 target content comparison occurs when the updated action runs;
+mock checks do not establish live import success. Existing units/CRS checks remain.
+
+
+### Saved source/target context confirmation
+When captured source and live target profiles match, the connector proceeds with
+its existing automatic context check. Known unit/CRS/datum conflicts always block.
+If metadata is incomplete, the Open popup offers one explicit compatibility
+confirmation. Native WS Pro exports do not require typed technical evidence; the
+user must verify matching units, grid/origin/scale and elevation reference first.
+This records an attestation, not measured settings; it never assigns a projection
+or transforms coordinates. Non-native/legacy files still require descriptive evidence.
+A remembered attestation is stored locally under `model-context-confirmations`,
+bound to SHA-256 of the source, target database/type/ID, both captured contexts,
+and Autodesk user/application. It is never shared across changed source bytes,
+targets, profiles or accounts. The exact binding is rechecked before preparation
+and before/after final confirmation. A stale checkbox cannot authorize another file.
+Use **Verify settings again** after any external WS Pro setting changes: missing
+live projection access means those changes cannot always be detected automatically.
+Existing named network profiles in `model-contexts.json` continue to be included
+in new exports by the Ruby helper. Generic pair confirmations are deliberately not
+promoted to named export profiles: they do not establish a CRS or datum name.
+This change does not itself confirm D6 settings or complete a live import.
+
+
+### Net2 transfer-node support
+`wn_transfer_node` is supported as a distinct node type, requiring `node_id`, `x`,
+`y` and `z`. Its IDs participate in cross-type uniqueness and pipe/station endpoint
+validation. Installed WS Pro schema matching validates additional populated scalar
+values and flags. Transfer nodes are created before dependent links and included
+in read-back/count checks, qualification rollback and failure rollback. Original
+compatible target curve definitions remain preserved. Unsupported populated fields
+still block; no fields are silently discarded to imitate the older web importer.
+
+Acceptance fixture: `D8.source (desktopN2).csv` has 34 ordinary nodes, one transfer
+node (ID 1), one tank, 40 pipes and 14 curve definitions. Pipe ID 1 connects 1 to 2.
+Source validation must no longer report unsupported transfer tables or missing
+endpoints. Unit/coordinate confirmation remains independent. This change does not
+recover Net2 demand patterns, transfer inflow schedules or water-quality settings
+absent from the CSV, and does not establish complete simulation equivalence.
+
+Manual check: after rebuilding, fully restart WS Pro to reload Ruby helpers. Use a
+separate empty test network (not the unresolved D6 target), run `open_from_acc.rb`,
+select the D8 publication/version and complete context/final confirmation. Verify
+34 nodes + 1 transfer node + 1 tank and 40 pipes, supported properties and unchanged
+reused curves. Keep WS Pro and connector open. If an import becomes OutcomeUnknown,
+inspect the local diagnostic before any retry; do not clear its journal.

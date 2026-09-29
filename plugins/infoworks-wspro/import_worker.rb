@@ -60,6 +60,7 @@ class CCTechImportWorker
       blockers << "#{omitted} additional compatibility diagnostics omitted to fit the report; import remains blocked." if omitted>0
       request('/import-preflight',report)
       @prepared[id]=[plan_json,source,CCTechTypedImport.schema_hash(@app.current_network,JSON.parse(plan_json))] if blockers.empty?
+      return 'Blocked' unless blockers.empty?
     elsif current['state']=='Confirmed' && !@attempted[id]
       @attempted[id]=true # Never replay an ambiguous claim or transaction.
       payload=@prepared[id]
@@ -103,6 +104,6 @@ class CCTechImportWorker
       puts "LOAD FROM ACC: #{result['state']}. #{result['rows'] || 0} verified rows. #{result['message']}"
       return result['state']
     end
-    ['Committed','RolledBack','FailedBeforeWrite','OutcomeUnknown'].include?(current['state']) ? current['state'] : nil
+    ['Committed','RolledBack','FailedBeforeWrite','OutcomeUnknown','Cancelled','Blocked'].include?(current['state']) ? current['state'] : nil
   end
 end

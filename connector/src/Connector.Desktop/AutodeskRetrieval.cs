@@ -120,7 +120,7 @@ internal sealed partial class AutodeskPanel
         {
             case "retrieval-clear":
                 send(new { type = "retrieval-cleared", requestId = id, operationId = Field("operationId") });
-                PublishStatus("Selection cleared. Choose a version and use selected version to save it.");
+                PublishStatus("Choose a version, then Open in WS Pro.");
                 return;
             case "retrieval-hubs": listing = await picker.LoadHubsAsync(ct); break;
             case "retrieval-projects": listing = await picker.SelectHubAsync(Field("hubId"), ct); break;
@@ -134,7 +134,7 @@ internal sealed partial class AutodeskPanel
                     selected.VersionNumber, selected.CreatedAt);
                 await retrievals.SetSelectionAsync(id, selection, ct);
                 send(new { type = "retrieval-selected", requestId = id, operationId = Field("operationId"), selection });
-                PublishStatus("Publication version selected. Click Download and validate source to retrieve this exact package.");
+                PublishStatus("Publication version selected. Downloading its exact source package...");
                 return;
             default: throw new AutodeskException("unknown_action", "Unknown retrieval selection action.");
         }

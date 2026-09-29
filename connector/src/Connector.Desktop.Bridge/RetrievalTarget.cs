@@ -4,8 +4,8 @@ using System.Text.Json;
 namespace Connector.Desktop.Bridge;
 
 public sealed record TargetIdentity(string DatabaseGuid, string NetworkType, long NetworkId);
-public sealed record TargetTable(string Name, long? Rows);
-public sealed record TargetSnapshot(TargetIdentity? Identity, TargetTable[] Tables, string[] Errors);
+public sealed record TargetTable(string Name, long? Rows, string? CurveFingerprint = null);
+public sealed record TargetSnapshot(TargetIdentity? Identity, TargetTable[] Tables, string[] Errors, ModelContext? Context = null);
 public sealed record TargetChallenge(Guid CheckId, Guid DownloadId, DateTimeOffset ExpiresAt);
 public sealed record TargetReply(Guid CheckId, Guid DownloadId, TargetSnapshot Snapshot);
 public sealed record TargetReview(TargetIdentity Identity, Guid DownloadId, string SourceVersionId,
@@ -36,9 +36,17 @@ public sealed partial class RetrievalInbox
         if(baseline!.Identity != current!.Identity ||
             !baseline.Tables.Select(x=>x.Name).Order().SequenceEqual(current.Tables.Select(x=>x.Name).Order()))
             throw new ExportRejectedException(409,"target_changed","The active database, network or table schema changed. Run Load from ACC again.");
-        var populated=current.Tables.Where(x=>x.Rows!=0).Select(x=>x.Name+" ("+x.Rows+")").ToArray();
+        foreach(var t in current.Tables.Where(x=>x.Rows>0 && x.Name is "wn_valve_curve" or "wn_prd_curve"))
+        {
+            var original=baseline.Tables.Single(x=>x.Name==t.Name);
+            if(t.CurveFingerprint is null || t.CurveFingerprint.Length!=64 || !t.CurveFingerprint.All(Uri.IsHexDigit) || original.Rows!=t.Rows || original.CurveFingerprint!=t.CurveFingerprint)
+                throw new ExportRejectedException(409,"target_curves_changed","Existing curve contents are unavailable or changed. Close this request and rerun Load from ACC.");
+        }
+        if(baseline.Tables.Any(b=>b.Rows>0 && (b.Name is "wn_valve_curve" or "wn_prd_curve") && !current.Tables.Any(t=>t.Name==b.Name && t.Rows==b.Rows && t.CurveFingerprint==b.CurveFingerprint)))
+            throw new ExportRejectedException(409,"target_curves_changed","Original target curves changed. Close and rerun Load from ACC.");
+        var populated=current.Tables.Where(x=>x.Rows!=0 && x.Name is not ("wn_valve_curve" or "wn_prd_curve")).Select(x=>x.Name+" ("+x.Rows+")").ToArray();
         if(populated.Length>0) throw new ExportRejectedException(409,"target_not_empty",
-            "Target is not empty. Populated tables: "+string.Join(", ",populated)+". Defaults require explicit classification; no tables were ignored.");
+            "Target is not empty. Populated tables: "+string.Join(", ",populated)+". Existing network objects cannot be overwritten.");
     }
     public async Task<TargetChallenge?> PollTargetAsync(Guid id,string owner,CancellationToken ct)
     {

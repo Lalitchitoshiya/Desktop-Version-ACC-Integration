@@ -6,6 +6,7 @@ require 'uri'
 require 'json'
 require_relative 'csv_values'
 require_relative 'quiet_output'
+require_relative 'model_context'
 require 'securerandom'
 require 'fileutils'
 require 'fiddle'
@@ -82,7 +83,9 @@ module CCTechDesktopExport
     begin
       # Keep sectioned CSV and preserve arrays/structures with versioned encoded cells.
       # Unreadable values abort export rather than silently replacing data with blanks.
+      context=CCTechModelContext.capture(WSApplication)
       File.open(export_path, 'wb') do |file|
+        file.puts '## cctech-context='+Base64.strict_encode64(JSON.generate(context))
         net.tables.each do |table|
           field_info = table.fields
           fields = field_info.map(&:name)

@@ -4,15 +4,19 @@ require 'digest'
 require_relative 'target_inspection'
 require_relative 'csv_values'
 module CCTechTypedImport
-  def self.empty_target!(app, expected)
+  def self.empty_target!(app, expected, baseline=nil)
     snapshot = CCTechTargetInspection.snapshot(app)
     raise 'Target identity changed or inspection failed' unless snapshot['identity'] == expected &&
       snapshot['errors'].empty? && !snapshot['tables'].empty?
-    raise 'Target is not empty' unless snapshot['tables'].all? { |t| t['rows'] == 0 }
+    populated=snapshot['tables'].reject { |t| t['rows'] == 0 || (CCTechTargetInspection::CURVE_TABLES.include?(t['name']) && t['curveFingerprint']) }
+    raise 'Target contains network objects or unverified curves: '+populated.map { |t| t['name']+'='+t['rows'].to_s }.join(', ') unless populated.empty?
+    raise 'Original target curves changed; close and rerun Load from ACC' if baseline && snapshot['tables'] != baseline['tables']
+    snapshot
   end
 
-  NODE_TABLES = ['wn_node','wn_fixed_head','wn_reservoir'].freeze
+  NODE_TABLES = ['wn_node','wn_transfer_node','wn_fixed_head','wn_reservoir'].freeze
   REQUIRED = {
+    'wn_transfer_node'=>['node_id','x','y','z'],
     'wn_node'=>['node_id','x','y','z'], 'wn_fixed_head'=>['node_id','x','y'],
     'wn_reservoir'=>['node_id','x','y'],
     'wn_pipe'=>['us_node_id','ds_node_id','link_suffix','length','diameter'],
@@ -159,7 +163,7 @@ module CCTechTypedImport
       raw.each do |field,value|
         begin
           type=definitions[table].fetch(field) { raise 'Field does not exist in the installed WS Pro schema' }
-          values[field]=convert_field(value,type)
+          values[field]=convert_field(value, CCTechTargetInspection::CURVE_TABLES.include?(table) && net.row_objects(table).any? { |r| r['curve_id']==raw['curve_id'] } ? type.merge('read_only'=>false) : type)
         rescue StandardError => e
           message="#{table}.#{field}: #{e.message}"
           raise 'Too many distinct destination compatibility errors' if errors.length>=127 && !errors.key?(message)
@@ -189,7 +193,7 @@ module CCTechTypedImport
       field=entry['table']=='wn_pump' ? 'triplets' : ['wn_valve_curve','wn_prd_curve'].include?(entry['table']) ? 'curve' : nil
       if field
         value=entry['values'][field]
-        raise "Required structure absent: #{entry['table']}.#{field}" unless value.is_a?(Hash) && value['kind']=='structure' && !value['rows'].empty?
+        raise "Required structure absent: #{entry['table']}.#{field}" unless value.is_a?(Hash) && value['kind']=='structure' && (!value['rows'].empty? || (CCTechTargetInspection::CURVE_TABLES.include?(entry['table']) && entry['values']['user_defined']==false))
       end
     end
     pumps=converted.select { |r| r['table']=='wn_pump' }.map { |r| r['values']['id'] }
@@ -199,47 +203,27 @@ module CCTechTypedImport
       list['rows'].each { |pump| raise 'Unresolved station pump_curve_id' unless pumps.include?(pump['pump_curve_id']) }
     end
     empty_target!(app,expected)
+    converted.each do |entry|
+      next unless CCTechTargetInspection::CURVE_TABLES.include?(entry['table'])
+      existing=CCTechTargetInspection.curves(net,entry['table']).find { |r| r['curve_id']==entry['values']['curve_id'] }
+      next unless existing
+      # Source blank cells are excluded by preflight. A populated target-only value is a conflict.
+      differences=(existing.keys | entry['values'].keys).select do |field|
+        target=existing[field]; source=entry['values'][field]
+        source.nil? ? !(target.nil? || target=='') : target!=source
+      end
+      raise "Curve conflict: #{entry['table']} '#{entry['values']['curve_id']}' differs in #{differences.join(', ')}. No data imported." unless differences.empty?
+      entry['reuse']=true
+    end
     converted.sort_by { |r| ['wn_pipe','wn_pst'].include?(r['table']) ? 2 : NODE_TABLES.include?(r['table']) ? 1 : 0 }
   end
 
-  def self.run(plan_json, source, app, expected, claim, cancelled, expected_schema=nil)
-    # claim must atomically persist ownership and bind exact plan bytes/source/target
-    # before any write; returning false prevents execution.
-    plan = JSON.parse(plan_json)
-    rows = validate_plan!(plan,source,app,expected)
-    raise 'Destination schema changed since preflight' if expected_schema && schema_hash(app.current_network,plan)!=expected_schema
-    raise 'Cancelled before claim' if cancelled.call
-    raise 'Durable import claim refused' unless claim.call(Digest::SHA256.hexdigest(plan_json).upcase,plan['sourceSha256'],expected)
-    net = app.current_network
-    begun = false; committing = false; rolling_back = false; created = []; counts = {}
-    begin
-      2.times do |pass|
-      empty_target!(app,expected)
-      raise 'Cancelled before transaction' if cancelled.call
-      begun = true
-      net.transaction_begin
-      rows.each do |entry|
-        raise 'Cancelled during import' if cancelled.call
-        raise 'Active target changed during import' unless CCTechTargetInspection.identity(app) == expected
-        row = net.new_row_object(entry['table'])
-        raise 'Could not create target row' if row.nil?
-        # Set flags after their principal values, which may otherwise reset flags.
-        entry['values'].sort_by { |field,_| field.end_with?('_flag') ? 1 : 0 }.each do |field,value|
-          begin
-            assign(row,field,value)
-          rescue StandardError => e
-            raise "Destination assignment rejected: #{entry['table']}.#{field} (#{e.class})"
-          end
-        end
-        row.write
-        created << entry
-        counts[entry['table']] = (counts[entry['table']] || 0) + 1
-      end
+  def self.verify_rows!(app,net,rows,counts,baseline)
       # Enumerate fresh rows rather than trusting values cached on newly-created objects.
       rows.map { |r| r['table'] }.uniq.each do |table|
         actual = net.row_objects(table)
         expected_rows = rows.select { |r| r['table'] == table }
-        raise 'Target count mismatch' unless actual.length == expected_rows.length
+        raise 'Target count mismatch' unless actual.length == (counts[table] || 0) + (baseline['tables'].find { |t| t['name']==table } || {}) .fetch('rows',0)
         expected_rows.each do |entry|
           ids = identity_fields(table)
           matches = actual.select { |r| ids.all? { |f| r[f] == entry['values'][f] } }
@@ -252,35 +236,114 @@ module CCTechTypedImport
       end
       snapshot=CCTechTargetInspection.snapshot(app)
       raise 'Unexpected target rows or unreadable table after write' unless snapshot['errors'].empty? &&
-        snapshot['tables'].all? { |t| t['rows'] == (counts[t['name']] || 0) }
+        snapshot['tables'].all? { |t| t['rows'] == (counts[t['name']] || 0) + baseline['tables'].find { |b| b['name']==t['name'] }['rows'] }
+      baseline['tables'].select { |t| t['rows']>0 }.each do |table|
+        originals=baseline.fetch('curveRecords').fetch(table['name'])
+        now=CCTechTargetInspection.curves(net,table['name'])
+        raise 'Original target curves changed during import' unless originals.all? { |r| now.include?(r) }
+      end
+  end
+
+  def self.run(plan_json, source, app, expected, claim, cancelled, expected_schema=nil)
+    # claim must atomically persist ownership and bind exact plan bytes/source/target
+    # before any write; returning false prevents execution.
+    plan = JSON.parse(plan_json)
+    rows = validate_plan!(plan,source,app,expected)
+    raise 'Destination schema changed since preflight' if expected_schema && schema_hash(app.current_network,plan)!=expected_schema
+    original_target=empty_target!(app,expected)
+    raise 'Cancelled before claim' if cancelled.call
+    raise 'Durable import claim refused' unless claim.call(Digest::SHA256.hexdigest(plan_json).upcase,plan['sourceSha256'],expected)
+    net = app.current_network
+    baseline=empty_target!(app,expected,original_target)
+    baseline['curveRecords']={}
+    baseline['tables'].select { |t| t['rows']>0 }.each { |t| baseline['curveRecords'][t['name']]=CCTechTargetInspection.curves(net,t['name']) }
+    begun = false; committing = false; rolling_back = false; created = []; counts = {}; stage='before_transaction'; current_entry=nil; current_field=nil
+    current_pass=nil; started_at=Time.now
+    # In the WS Pro UI, garbage collection of discarded WS objects ends the active
+    # transaction and discards its rows. Collect before each transaction and keep GC
+    # paused until that transaction is committed or rolled back.
+    gc_paused=false; gc_was_disabled=false
+    pause_gc=lambda { GC.start; gc_was_disabled=GC.disable; gc_paused=true }
+    resume_gc=lambda { GC.enable if gc_paused && !gc_was_disabled; gc_paused=false }
+    begin
+      2.times do |pass|
+      current_pass=pass
+      empty_target!(app,expected,baseline)
+      raise 'Cancelled before transaction' if cancelled.call
+      stage='transaction_begin'
+      pause_gc.call
+      begun = true
+      net.transaction_begin
+      rows.each do |entry|
+        next if entry['reuse']
+        raise 'Cancelled during import' if cancelled.call
+        raise 'Active target changed during import' unless CCTechTargetInspection.identity(app) == expected
+        current_entry=entry; current_field=nil; stage='create_row'
+        row = net.new_row_object(entry['table'])
+        raise 'Could not create target row' if row.nil?
+        # Set flags after their principal values, which may otherwise reset flags.
+        entry['values'].sort_by { |field,_| field.end_with?('_flag') ? 1 : 0 }.each do |field,value|
+          begin
+            stage='assign_field'; current_field=field
+            assign(row,field,value)
+          rescue StandardError => e
+            raise "Destination assignment rejected: #{entry['table']}.#{field} (#{e.class}): #{e.message.to_s[0,160]}"
+          end
+        end
+        stage='write_row'; current_field=nil
+        row.write
+        created << entry
+        counts[entry['table']] = (counts[entry['table']] || 0) + 1
+      end
+      stage='verify_rows'
+      verify_rows!(app,net,rows,counts,baseline)
       raise 'Cancelled before commit' if cancelled.call
       raise 'Active target changed before commit' unless CCTechTargetInspection.identity(app) == expected
       if pass == 0
-        rolling_back = true
+        stage='qualification_rollback'; rolling_back = true
         net.transaction_rollback
-        begun = false
-        empty_target!(app,expected)
+        resume_gc.call
+        begun = false; stage='verify_qualification_rollback'
+        empty_target!(app,expected,baseline)
         rolling_back = false
         created = []; counts = {}
       else
-        committing = true
+        stage='transaction_commit'; committing = true
         net.transaction_commit
+        resume_gc.call
+        stage='verify_committed_rows'
+        verify_rows!(app,net,rows,counts,baseline)
       end
       end
-      {'state'=>'Committed','created'=>counts,'verified'=>counts,'rows'=>created.length}
+      {'state'=>'Committed','created'=>counts,'reused'=>rows.select { |r| r['reuse'] }.group_by { |r| r['table'] }.map { |t,rs| [t,rs.length] }.to_h,'verified'=>rows.group_by { |r| r['table'] }.map { |t,rs| [t,rs.length] }.to_h,'rows'=>rows.length,'message'=>'Imported geometry and supported properties verified after commit. Return to WS Pro and save the network.'}
     rescue StandardError => e
       # An exception during commit cannot prove that a commit did not happen.
-      return {'state'=>'OutcomeUnknown','message'=>'Commit or qualification rollback acknowledgement uncertain; do not retry import.'} if committing || rolling_back
+      diagnostics={'stage'=>stage,'pass'=>(current_pass.nil? ? nil : (current_pass==0 ? 'qualification' : 'final')),
+        'rowIndex'=>created.length,'elapsedSeconds'=>(Time.now-started_at).round(3),
+        'table'=>current_entry && current_entry['table'],'key'=>current_entry && current_entry['key'],
+        'field'=>current_field,'originalError'=>e.class.to_s+': '+e.message.to_s[0,600],
+        'backtrace'=>(e.backtrace || [])[0,8],'createdBeforeFailure'=>counts.dup,'baselineTables'=>baseline['tables']}
+      if committing || rolling_back
+        diagnostics['observedTarget']=CCTechTargetInspection.snapshot(app)
+        return {'state'=>'OutcomeUnknown','diagnostics'=>diagnostics,'message'=>('Uncertain '+stage+': '+e.message.to_s[0,300]+'. Do not retry import.')[0,500]}
+      end
       if begun
         begin
           net.transaction_rollback
-          empty_target!(app,expected)
-          return {'state'=>'RolledBack','message'=>e.message.to_s[0,256],'created'=>{},'verified'=>{}}
-        rescue StandardError
-          return {'state'=>'OutcomeUnknown','message'=>'Rollback/target restoration could not be verified; do not retry import.'}
+          empty_target!(app,expected,baseline)
+          diagnostics['observedTarget']=CCTechTargetInspection.snapshot(app)
+          return {'state'=>'RolledBack','diagnostics'=>diagnostics,'message'=>e.message.to_s[0,256],'created'=>{},'verified'=>{}}
+        rescue StandardError => rollback_error
+          diagnostics['rollbackError']=rollback_error.class.to_s+': '+rollback_error.message.to_s[0,600]
+          diagnostics['observedTarget']=CCTechTargetInspection.snapshot(app)
+          return {'state'=>'OutcomeUnknown','diagnostics'=>diagnostics,'message'=>('Import failed at '+stage+': '+e.message.to_s[0,170]+'. Rollback check failed: '+rollback_error.message.to_s[0,170]+'. Do not retry import.')[0,500]}
+
         end
       end
-      {'state'=>'FailedBeforeWrite','message'=>e.message.to_s[0,256]}
+      {'state'=>'FailedBeforeWrite','diagnostics'=>diagnostics,'message'=>e.message.to_s[0,256]}
+    ensure
+      # Failure paths above roll back first; GC resumes only after that.
+      resume_gc.call
     end
   end
 end

@@ -7,6 +7,7 @@ require 'fileutils'
 require 'fiddle'
 require_relative 'target_inspection'
 require_relative 'import_worker'
+require_relative 'model_context'
 
 module CCTechDesktopRetrieval
   def self.windows_session_id
@@ -89,6 +90,11 @@ module CCTechDesktopRetrieval
       'sourceToolVersion' => (begin WSApplication.version.to_s rescue 'unknown' end),
       'initialTarget' => CCTechTargetInspection.snapshot(WSApplication)
     }
+    # Read-only capability report for installed WS Pro; no guessed refresh calls.
+    diagnostics={'target'=>intent['initialTarget'],
+      'applicationMethods'=>WSApplication.methods.map(&:to_s).grep(/refresh|redraw|zoom|coord|project/i),
+      'networkMethods'=>net.methods.map(&:to_s).grep(/refresh|redraw|zoom|coord|project/i)}
+    File.write(File.join(root,'wspro-capabilities.json'),JSON.generate(diagnostics))
     body = JSON.generate(intent)
     response = nil
     2.times do |attempt|
@@ -116,11 +122,10 @@ module CCTechDesktopRetrieval
     puts "LOAD FROM ACC: desktop handoff received for '#{name}'. Request #{request_id}."
     puts 'Choose a publication and version in the desktop popup, then click Open in WS Pro. Download, validation and target checks run automatically.'
     puts 'Keep this action running while the connector opens the model. Supply units/coordinate context when requested. Rows change only after final import confirmation.'
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 900
     handled = nil
     worker=CCTechImportWorker.new(http,token,request_id,intent['clientInstanceId'],WSApplication,root)
     outcome=nil
-    while Process.clock_gettime(Process::CLOCK_MONOTONIC) < deadline
+    loop do
       poll = Net::HTTP::Get.new("/desktop/v1/retrievals/#{request_id}/target-check")
       poll['Authorization'] = "Bearer #{token}"
       poll['X-Client-Instance'] = intent['clientInstanceId']
@@ -131,6 +136,7 @@ module CCTechDesktopRetrieval
       challenge = status['challenge']
       if challenge && challenge['checkId'] != handled
         snapshot = CCTechTargetInspection.snapshot(WSApplication)
+        snapshot['context']=CCTechModelContext.capture(WSApplication)
         snapshot['errors'].each { |diagnostic| puts diagnostic }
         report = Net::HTTP::Post.new("/desktop/v1/retrievals/#{request_id}/target-check")
         report['Authorization'] = "Bearer #{token}"
