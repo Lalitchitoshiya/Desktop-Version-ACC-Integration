@@ -1,17 +1,25 @@
 # Diagnostic only: finds which in-loop operation ends a WS Pro UI transaction.
 # Run in a disposable EMPTY network. Every trial is rolled back; nothing is committed.
+#
+# Run manually from the WS Pro UI. It adds 40 test nodes per pass inside a transaction,
+# doing different work between rows, and rolls back, to see which operation ends the
+# transaction. Finding: Ruby GC while a transaction is open ends it, so the importer pauses
+# GC. Writes transaction-probe.json under %LOCALAPPDATA%/CCTech/AccWaterConnectorDesktop.
 require 'json'
 require 'net/http'
 require 'socket'
 require_relative 'target_inspection'
 
+# Collection of transaction trials; see run for the list.
 module CCTechTransactionProbe
   ROWS = 40
 
+  # Number of nodes currently in the network (should be 0 after each rollback).
   def self.node_count(net)
     net.row_objects('wn_node').length
   end
 
+  # Creates one throw-away node row inside the open transaction.
   def self.add_node(net, trial, i)
     row = net.new_row_object('wn_node')
     raise 'Could not create target row' if row.nil?
@@ -33,10 +41,13 @@ module CCTechTransactionProbe
     server.addr[1]
   end
 
+  # Runs one trial: passes x (begin, add ROWS nodes calling between_rows, rollback).
+  # On failure it records where it broke and tries to roll back. Optionally pauses GC.
   def self.trial(net, name, passes, gc_paused = false, &between_rows)
     created = 0; pass = 0
     passes.times do |p|
       pass = p
+      # Collect garbage now, then keep GC off for the whole open transaction.
       if gc_paused
         GC.start; GC.disable
       end
@@ -45,10 +56,12 @@ module CCTechTransactionProbe
         add_node(net, name, i); created += 1
         between_rows.call if between_rows
       end
+      # Rollback must leave zero rows; otherwise the transaction had already ended.
       net.transaction_rollback
       raise "Rows remained after rollback (#{node_count(net)})" unless node_count(net) == 0
     end
     {'trial'=>name, 'ok'=>true}
+  # Record the failure details and try to clean up what the failed trial wrote.
   rescue StandardError => e
     result = {'trial'=>name, 'ok'=>false, 'pass'=>pass, 'rowsCreatedBeforeFailure'=>created, 'error'=>"#{e.class}: #{e.message}"}
     begin
@@ -63,14 +76,17 @@ module CCTechTransactionProbe
     GC.enable if gc_paused
   end
 
+  # Checks the network is empty, runs every trial, stops if rows are left, saves a report.
   def self.run(app)
     net = app.current_network
     raise 'Open a disposable network first' if net.nil?
     snapshot = CCTechTargetInspection.snapshot(app)
+    # Curve tables may be pre-populated in an empty network, so they are ignored here.
     populated = snapshot['tables'].reject { |t| t['rows'] == 0 || CCTechTargetInspection::CURVE_TABLES.include?(t['name']) }
     raise "Probe needs an EMPTY network; found #{populated.map { |t| "#{t['name']}=#{t['rows']}" }.join(', ')}" unless populated.empty? && snapshot['errors'].empty?
     port = local_server
     http = Net::HTTP.new('127.0.0.1', port); http.start
+    # Each trial: [name, passes, between-rows hook, pause GC?].
     trials = [
       ['plain', 1, nil],
       ['two_passes', 2, nil],
@@ -84,6 +100,7 @@ module CCTechTransactionProbe
       # The importer fix: collect before the transaction, keep GC paused inside it.
       ['fix_importer_like_gc_paused', 2, -> { http.request(Net::HTTP::Get.new('/probe')).body; CCTechTargetInspection.identity(app); 20_000.times { 'x' * 20 } }, true]
     ]
+    # A failed trial that leaves rows behind makes later results meaningless, so stop.
     results = []
     trials.each do |name, passes, hook, gc_paused|
       r = trial(net, name, passes, gc_paused || false, &hook)
@@ -102,4 +119,5 @@ module CCTechTransactionProbe
   end
 end
 
+# Runs only inside WS Pro.
 CCTechTransactionProbe.run(WSApplication) if defined?(WSApplication) && WSApplication.respond_to?(:current_network)

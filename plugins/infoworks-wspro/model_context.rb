@@ -1,7 +1,15 @@
 # Explicit deployment metadata, keyed to database + network identity. Never infer CRS.
 require 'json'
+#
+# Helper used by export_to_desktop.rb. Builds the 'cctech-context' metadata embedded at the
+# top of the export CSV: unit mode, coordinate system, elevation datum and profile revision.
+# Reads optional %LOCALAPPDATA%\CCTech\AccWaterConnectorDesktop\model-contexts.json, whose
+# 'profiles' are matched to the open network by database GUID + network type + network ID.
+# Writes nothing. Without a matching profile, CRS/datum stay nil (never guessed).
 require_relative 'target_inspection'
 module CCTechModelContext
+  # Returns the context Hash for the current network. Raises on an oversized config file,
+  # duplicate matching profiles, or invalid/blank/control-character profile values.
   def self.capture(app)
     identity=CCTechTargetInspection.identity(app)
     context={'unitMode'=>'wspro-native','coordinateSystem'=>nil,'elevationDatum'=>nil,'profileRevision'=>nil}
