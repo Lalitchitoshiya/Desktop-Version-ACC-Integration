@@ -28,6 +28,10 @@ internal static class TargetChecks
         Reject(baseline with {Tables=baseline.Tables.Select(x=>x with {Rows=x.Name=="wn_curve"?null:0}).ToArray()},"Unknown table count blocks");
         Reject(baseline with {Tables=baseline.Tables.Skip(1).ToArray()},"Missing schema table blocks");
         Reject(baseline with {Identity=null},"No stable identity blocks");
+        var curves=baseline with {Tables=[..baseline.Tables,new TargetTable("wn_valve_curve",6,new string('A',64)),new TargetTable("wn_prd_curve",8,new string('B',64))]};
+        RetrievalInbox.ValidateTarget(curves,curves);Check(true,"D5-shaped curve baseline allowed for Ruby content comparison");
+        foreach(var changedCurve in new[]{curves with {Tables=curves.Tables.Select(t=>t.Name=="wn_valve_curve"?t with {CurveFingerprint=new string('C',64)}:t).ToArray()},curves with {Tables=curves.Tables.Select(t=>t.Name=="wn_prd_curve"?t with {Rows=0}:t).ToArray()},curves with {Tables=curves.Tables.Select(t=>t.Name=="wn_prd_curve"?t with {CurveFingerprint=null}:t).ToArray()}})
+        {try{RetrievalInbox.ValidateTarget(curves,changedCurve);throw new Exception("Curve mutation accepted");}catch(ExportRejectedException){Check(true,"Changed or unverified curve baseline blocks");}}
         var intent=new RetrievalIntent(Guid.NewGuid(),"owner",Environment.ProcessId,
             System.Diagnostics.Process.GetCurrentProcess().SessionId,"Target","temporary","fixture",baseline);
         await inbox.RegisterAsync(intent,default);
@@ -54,12 +58,6 @@ internal static class TargetChecks
         Check(await Post(new(challenge!.CheckId,Guid.NewGuid(),baseline))==HttpStatusCode.Conflict,"Wrong download binding rejected");
         Check(await Post(new(challenge.CheckId,source.DownloadId,baseline))==HttpStatusCode.OK,"Owner report accepted");
         var checkedTarget=await waiting;
-        await inbox.AcknowledgeTargetAsync(intent.RequestId,selection,source,checkedTarget,default);
-        var receipt=await inbox.GetForDesktopAsync(intent.RequestId,default);
-        Check(receipt.TargetReview?.Acknowledged==true && !receipt.ImportEnabled && !receipt.TargetVerified,
-            "Acknowledgement persists but never authorizes import");
-        Check(receipt.TargetReview!.SourceSha256==source.Sha256 && receipt.TargetReview.ExpiresAt>receipt.TargetReview.CheckedAt,
-            "Acknowledgement binds source checksum and expiration");
         Check(await inbox.PollTargetAsync(intent.RequestId,"owner",default) is null,"Completed challenge is not replayed");
         await inbox.SetSelectionAsync(intent.RequestId,selection,default);
         Check((await inbox.GetForDesktopAsync(intent.RequestId,default)).TargetReview is null,"Selection change invalidates target acknowledgement");

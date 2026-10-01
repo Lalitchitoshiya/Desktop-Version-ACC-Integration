@@ -1,5 +1,7 @@
 # ACC Water Connector — Current Implementation and Project Record
 
+> **Note (2026-09-29):** the hosted server described below (Connector.Api, PostgreSQL, localhost:5000, upload_to_acc/download_from_acc scripts) has been retired and removed. The current product is the desktop connector; see specs 15-20.
+
 Date: 7 September 2026  
 Baseline: branch `ACC-viewer-in-connector`, commit `20cb76c`  
 Audience: project team, reviewers, managers, and developers

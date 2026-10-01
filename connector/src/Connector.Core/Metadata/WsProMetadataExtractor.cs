@@ -1,10 +1,10 @@
 using System.Globalization;
 
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 /// <summary>
 /// Metadata extractor for InfoWorks WS Pro exports produced by
-/// plugins/infoworks-wspro/upload_to_acc.rb — sectioned CSV:
+/// plugins/infoworks-wspro/export_to_desktop.rb — sectioned CSV:
 ///   ## table=wn_pipe
 ///   table,field1,field2,...
 ///   wn_pipe,value1,value2,...
@@ -78,6 +78,7 @@ public class WsProMetadataExtractor : IMetadataExtractor
         string? line;
         while ((line = await reader.ReadLineAsync(ct)) is not null)
         {
+            if (line.StartsWith("## cctech-context=", StringComparison.Ordinal)) continue;
             if (line.StartsWith("## table=", StringComparison.Ordinal))
             {
                 currentTable = line["## table=".Length..].Trim();

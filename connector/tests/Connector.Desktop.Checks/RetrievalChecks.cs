@@ -30,7 +30,7 @@ internal static class RetrievalChecks
         {
             var doc = JsonDocument.Parse(await caps.Content.ReadAsStringAsync());
             Check(doc.RootElement.GetProperty("retrievalHandoff").GetBoolean() &&
-                !doc.RootElement.GetProperty("retrievalImport").GetBoolean(), "Capabilities declare handoff only");
+                doc.RootElement.GetProperty("retrievalImportProtocol").GetBoolean() && !doc.RootElement.TryGetProperty("retrievalImport", out _), "Capabilities list only flags Ruby reads");
         }
         using (var ok = await Post(intent))
         {
@@ -45,16 +45,16 @@ internal static class RetrievalChecks
         using (var malformed = await http.PostAsync(route, new StringContent("{", Encoding.UTF8, "application/json"))) Check(malformed.StatusCode == HttpStatusCode.BadRequest, "Malformed JSON rejected");
         using (var oversized = await http.PostAsync(route, new StringContent(new string('x', 17000), Encoding.UTF8, "application/json"))) Check(oversized.StatusCode == HttpStatusCode.RequestEntityTooLarge, "Oversized intent rejected");
         http.DefaultRequestHeaders.Add("X-Client-Instance", "wrong-owner");
-        using (var denied = await http.GetAsync(route)) Check(denied.StatusCode == HttpStatusCode.Forbidden, "Other invocation cannot read request");
+        try { await retrievals.FindAsync(intent.RequestId, "wrong-owner", default); throw new Exception("Wrong owner read request"); }
+        catch (ExportRejectedException e) { Check(e.Status == 403, "Other invocation cannot read request"); }
         http.DefaultRequestHeaders.Remove("X-Client-Instance");
         http.DefaultRequestHeaders.Add("X-Client-Instance", intent.ClientInstanceId);
-        using (var ok = await http.GetAsync(route)) Check(ok.IsSuccessStatusCode, "Owner can poll receipt");
+        using (var removed = await http.GetAsync(route)) Check(removed.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, "Receipt is not exposed over HTTP");
         Check((await new RetrievalInbox(workspace).FindAsync(intent.RequestId, intent.ClientInstanceId, default)).State == "HandoffOnly", "Receipt survives service reconstruction without replay");
-        using (var unavailable = await http.GetAsync(route + "/source")) Check(unavailable.StatusCode == HttpStatusCode.NotFound, "No download endpoint available in Step 2");
+        using (var unavailable = await http.GetAsync(route + "/source")) Check(unavailable.StatusCode == HttpStatusCode.NotFound, "No caller-controlled source endpoint");
         await retrievals.CancelAsync(intent.RequestId, default);
         await retrievals.CancelAsync(intent.RequestId, default);
-        using (var cancelled = await http.GetAsync(route))
-            Check((await cancelled.Content.ReadFromJsonAsync<RetrievalReceipt>(ExportInbox.Json))?.State == "Cancelled", "Cancellation is durable and idempotent");
+        Check((await new RetrievalInbox(workspace).FindAsync(intent.RequestId, intent.ClientInstanceId, default)).State == "Cancelled", "Cancellation is durable and idempotent");
         using (var retry = await Post(intent)) Check(retry.IsSuccessStatusCode && events == 1, "Cancelled retry does not reactivate stale request");
         Console.WriteLine(checks + " retrieval handoff checks passed.");
     }

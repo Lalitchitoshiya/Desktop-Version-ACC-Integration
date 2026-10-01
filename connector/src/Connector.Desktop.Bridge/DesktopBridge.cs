@@ -51,7 +51,7 @@ public sealed partial class DesktopBridge(LocalWorkspace workspace, ExportInbox 
             catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
             catch (IOException) { await Error(context, 500, "storage_error", "Check local disk space and retry the same request."); }
         });
-        app.MapGet("/desktop/v1/capabilities", () => Results.Json(new { localInspection = true, retrievalHandoff = true, retrievalTargetCheck = true, retrievalImportProtocol = true, retrievalImport = false, accConnected = false, maxBytes = ExportInbox.MaxBytes }));
+        app.MapGet("/desktop/v1/capabilities", () => Results.Json(new { retrievalHandoff = true, retrievalTargetCheck = true, retrievalImportProtocol = true }));
         app.MapPost("/desktop/v1/activate", () => { ActivateRequested?.Invoke(); return Results.NoContent(); });
         app.MapPost("/desktop/v1/exports/{id:guid}", async (Guid id, HttpContext context) =>
         {
@@ -65,13 +65,6 @@ public sealed partial class DesktopBridge(LocalWorkspace workspace, ExportInbox 
                 Header("X-Client-Instance"), Header("X-File-Name"), unreadable);
             var receipt = await inbox.ReceiveAsync(intent, context.Request.Body, context.RequestAborted);
             return Results.Json(receipt, ExportInbox.Json);
-        });
-        app.MapGet("/desktop/v1/exports/{id:guid}", async (Guid id, HttpContext context) =>
-        {
-            var receipt = await inbox.FindAsync(id, context.RequestAborted);
-            return receipt is null
-                ? Results.Json(new { error = "not_found", message = "No completed local inspection for this request.", details = new { } }, statusCode: 404)
-                : Results.Json(receipt, ExportInbox.Json);
         });
         app.MapPost("/desktop/v1/retrievals/{id:guid}", async (Guid id, HttpContext context) =>
         {
@@ -97,9 +90,6 @@ public sealed partial class DesktopBridge(LocalWorkspace workspace, ExportInbox 
                 throw new ExportRejectedException(400, "invalid_retrieval", "Request ID differs from route.");
             return Results.Json(await Retrievals.RegisterAsync(intent, context.RequestAborted), ExportInbox.Json);
         });
-        app.MapGet("/desktop/v1/retrievals/{id:guid}", async (Guid id, HttpContext context) =>
-            Results.Json(await Retrievals.FindAsync(id, context.Request.Headers["X-Client-Instance"].ToString(),
-                context.RequestAborted), ExportInbox.Json));
         app.MapGet("/desktop/v1/retrievals/{id:guid}/target-check", async (Guid id, HttpContext context) =>
         {
             var owner=context.Request.Headers["X-Client-Instance"].ToString();

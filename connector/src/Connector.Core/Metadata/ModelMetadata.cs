@@ -1,4 +1,4 @@
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 // C# shape of specs/13-metadata-schema.md (schemaVersion 1.0, modelType waterDistribution).
 // Serialized to ModelVersion.MetadataJson (jsonb).

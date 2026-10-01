@@ -1,5 +1,7 @@
 # ACC Water Connector — 8-Day Development Workflow
 
+> **Note (2026-09-29):** the hosted server described below (Connector.Api, PostgreSQL, localhost:5000, upload_to_acc/download_from_acc scripts) has been retired and removed. The current product is the desktop connector; see specs 15-20.
+
 How the project went from problem statement to working product: cloud-based water
 network model collaboration between InfoWorks WS Pro and Autodesk Construction
 Cloud (ACC). Each day lists the goal, what was produced, and the proof point.

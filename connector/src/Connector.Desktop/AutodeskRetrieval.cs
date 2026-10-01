@@ -38,63 +38,6 @@ internal sealed partial class AutodeskPanel
             await HandleImportAsync(command,id,receipt,user,ct);
             return;
         }
-        if(action == "retrieval-preflight")
-        {
-            var source=receipt.Download; var selection=receipt.Selection;
-            if(source is null || selection is null || selection.UserId!=user || selection.ClientId!=settings.ClientId)
-                throw new AutodeskException("stale_selection","Download the source with this Autodesk account first.");
-            var folder=Path.Combine(workspace.Root,"downloads",id.ToString("D"),source.DownloadId.ToString("D"));
-            var path=Path.Combine(folder,"source.csv");
-            if(new FileInfo(path).Length!=source.Bytes || source.Bytes>AccSourceDownload.MaxSourceBytes)
-                throw new AutodeskException("source_changed","Local source size changed. Download again.");
-            var bytes=await File.ReadAllBytesAsync(path,ct);
-            if(!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Equals(source.Sha256,StringComparison.OrdinalIgnoreCase))
-                throw new AutodeskException("source_changed","Local source checksum changed. Download again.");
-            PublishStatus("Checking CSV structure, typed fields, identities, references and unsupported data...");
-            ImportPlan plan;
-            try {plan=await Task.Run(()=>TypedCsvPreflight.Build(bytes),ct);}
-            catch(Exception e) when(e is InvalidDataException or System.Text.DecoderFallbackException)
-            {throw new AutodeskException("invalid_import_source","Preflight rejected the CSV structure/encoding: "+e.Message);}
-            ct.ThrowIfCancellationRequested();
-            var report=JsonSerializer.Serialize(new { requestId=id, source.DownloadId,selection,plan },ExportInbox.Json);
-            await File.WriteAllTextAsync(Path.Combine(folder,"preflight.json.partial"),report,ct);
-            File.Move(Path.Combine(folder,"preflight.json.partial"),Path.Combine(folder,"preflight.json"),true);
-            send(new {type="retrieval-preflight",requestId=id,operationId=Field("operationId"),
-                plan=new {plan.State,plan.PlanSha256,plan.Counts,plan.Blockers,plan.Exclusions,plan.UnitsPolicy,importEnabled=false}});
-            PublishStatus("Engineering preflight: "+plan.State+". Resolve blockers, then provide units/CRS evidence and prepare the typed import.");
-            return;
-        }
-        if(action == "retrieval-check-target")
-        {
-            var selected=receipt.Selection;
-            var source=receipt.Download;
-            if(selected is null || source is null || selected.UserId!=user || selected.ClientId!=settings.ClientId)
-                throw new AutodeskException("stale_selection","Download the source with the current Autodesk account first.");
-            async Task VerifySource()
-            {
-                var path=Path.Combine(workspace.Root,"downloads",id.ToString("D"),source.DownloadId.ToString("D"),"source.csv");
-                await using var file=File.OpenRead(path);
-                if(file.Length!=source.Bytes || !Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(file,ct)).Equals(source.Sha256,StringComparison.OrdinalIgnoreCase))
-                    throw new AutodeskException("source_changed","The local source changed. Download and validate it again.");
-            }
-            await VerifySource();
-            PublishStatus("Waiting for WS Pro to check the active database/network and every target table...");
-            var snapshot=await retrievals.CheckTargetAsync(id,selected,source,ct);
-            var target=snapshot.Identity!;
-            var answer=System.Windows.MessageBox.Show(
-                $"Source: {source.ModelName}\nSource version: {source.SourceVersionId}\nSHA-256: {source.Sha256}\n\nTarget: {receipt.Intent.NetworkName}\nDatabase: {target.DatabaseGuid}\nNetwork: {target.NetworkType} / {target.NetworkId}\nChecked tables: {snapshot.Tables.Length}; all empty.\n\nConfirm this target for the selected source? WS Pro will recheck it immediately. This acknowledges the target only. Engineering preflight and separate import approval are still required. No rows will be written.",
-                "Confirm empty WS Pro target",System.Windows.MessageBoxButton.YesNo,System.Windows.MessageBoxImage.Question,System.Windows.MessageBoxResult.No);
-            if(answer!=System.Windows.MessageBoxResult.Yes) { PublishStatus("Target confirmation declined. Nothing was imported."); return; }
-            ct.ThrowIfCancellationRequested();
-            PublishStatus("Rechecking target identity and emptiness after confirmation...");
-            var rechecked=await retrievals.CheckTargetAsync(id,selected,source,ct);
-            await VerifySource();
-            await retrievals.AcknowledgeTargetAsync(id,selected,source,rechecked,ct);
-            send(new {type="retrieval-target-reviewed",requestId=id,operationId=Field("operationId"),
-                identity=rechecked.Identity,tableCount=rechecked.Tables.Length});
-            PublishStatus("Empty target rechecked and acknowledged. No import is enabled; engineering preflight and final import confirmation are still required.");
-            return;
-        }
         if (action == "retrieval-download")
         {
             var selection = receipt.Selection;
@@ -119,8 +62,7 @@ internal sealed partial class AutodeskPanel
         switch (action)
         {
             case "retrieval-clear":
-                send(new { type = "retrieval-cleared", requestId = id, operationId = Field("operationId") });
-                PublishStatus("Selection cleared. Choose a version and use selected version to save it.");
+                PublishStatus("Choose a version, then Open in WS Pro.");
                 return;
             case "retrieval-hubs": listing = await picker.LoadHubsAsync(ct); break;
             case "retrieval-projects": listing = await picker.SelectHubAsync(Field("hubId"), ct); break;
@@ -134,7 +76,7 @@ internal sealed partial class AutodeskPanel
                     selected.VersionNumber, selected.CreatedAt);
                 await retrievals.SetSelectionAsync(id, selection, ct);
                 send(new { type = "retrieval-selected", requestId = id, operationId = Field("operationId"), selection });
-                PublishStatus("Publication version selected. Click Download and validate source to retrieve this exact package.");
+                PublishStatus("Publication version selected. Downloading its exact source package...");
                 return;
             default: throw new AutodeskException("unknown_action", "Unknown retrieval selection action.");
         }

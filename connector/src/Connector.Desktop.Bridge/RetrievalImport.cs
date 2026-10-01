@@ -6,7 +6,7 @@ namespace Connector.Desktop.Bridge;
 
 public sealed record ImportPreflightReply(Guid JobId,string PlanHash,string SourceHash,TargetSnapshot Target,string[] Blockers);
 public sealed record ImportClaimRequest(Guid JobId,string PlanHash,string SourceHash,TargetSnapshot Target);
-public sealed record ImportOutcome(Guid JobId,Guid ClaimId,string State,Dictionary<string,int>? Created,Dictionary<string,int>? Verified,int Rows,string? Message);
+public sealed record ImportOutcome(Guid JobId,Guid ClaimId,string State,Dictionary<string,int>? Created,Dictionary<string,int>? Verified,int Rows,string? Message,Dictionary<string,int>? Reused=null);
 public sealed record ImportJob(Guid JobId,Guid RequestId,Guid DownloadId,string UserId,string ClientId,Guid BootId,
     string PlanJson,string PlanHash,string SourceHash,string SourceVersionId,TargetIdentity Target,string UnitsEvidence,string CrsEvidence,
     string State,DateTimeOffset ExpiresAt,Guid? ClaimId=null,bool CancelRequested=false,string[]? Blockers=null,ImportOutcome? Result=null);
@@ -200,7 +200,10 @@ public sealed partial class RetrievalInbox
                 var p=JsonSerializer.Deserialize<ImportPlan>(j.PlanJson,ExportInbox.Json)!;
                 var expected=p.Rows.GroupBy(x=>x.Table).ToDictionary(x=>x.Key,x=>x.Count());
                 bool Matches(Dictionary<string,int>? actual)=>actual is not null && actual.Count==expected.Count && expected.All(x=>actual.GetValueOrDefault(x.Key)==x.Value);
-                if(result.Rows!=p.Rows.Length||result.Rows<=0||!Matches(result.Created)||!Matches(result.Verified))throw ImportError("Committed result has inconsistent verified counts.");
+                if(result.Rows!=p.Rows.Length||result.Rows<=0||!Matches(result.Verified)||result.Created is null ||
+                    result.Created.Any(x=>x.Value<0 || !expected.ContainsKey(x.Key)) ||
+                    (result.Reused?.Any(x=>x.Value<0 || x.Key is not ("wn_valve_curve" or "wn_prd_curve") || !expected.ContainsKey(x.Key)) ?? false) ||
+                    expected.Any(x=>(long)result.Created.GetValueOrDefault(x.Key)+(result.Reused?.GetValueOrDefault(x.Key) ?? 0)!=x.Value))throw ImportError("Committed result has inconsistent verified counts.");
             }
             await WriteJob(j with {State=result.State,Result=result},ct);
         }

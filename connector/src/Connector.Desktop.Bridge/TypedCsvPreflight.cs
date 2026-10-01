@@ -9,7 +9,7 @@ public sealed record ImportRow(string Table, string Key, Dictionary<string,objec
 public sealed record ImportIssue(string Code, string Table, string Field, int Rows, string Message);
 public sealed record ImportPlan(string MappingVersion, string SourceSha256, string PlanSha256, string State,
     Dictionary<string,int> Counts, ImportRow[] Rows, ImportIssue[] Blockers, ImportIssue[] Exclusions,
-    string UnitsPolicy, bool ImportEnabled = false);
+    string UnitsPolicy);
 
 // Source validation retains scalar candidates; Ruby matches installed destination schema before writes.
 public static class TypedCsvPreflight
@@ -17,6 +17,7 @@ public static class TypedCsvPreflight
     public const string MappingVersion="wspro-structured-v3";
     public static readonly IReadOnlyDictionary<string,string[]> Fields=new Dictionary<string,string[]> {
         ["wn_node"]=["node_id","x","y","z"],
+        ["wn_transfer_node"]=["node_id","x","y","z"],
         ["wn_fixed_head"]=["node_id","x","y"],
         ["wn_reservoir"]=["node_id","x","y"],
         ["wn_pipe"]=["us_node_id","ds_node_id","link_suffix","length","diameter"],
@@ -25,7 +26,7 @@ public static class TypedCsvPreflight
         ["wn_valve_curve"]=["curve_id"],
         ["wn_prd_curve"]=["curve_id"]
     };
-    public static bool IsNode(string table)=>table is "wn_node" or "wn_fixed_head" or "wn_reservoir";
+    public static bool IsNode(string table)=>table is "wn_node" or "wn_transfer_node" or "wn_fixed_head" or "wn_reservoir";
     public static bool IsLink(string table)=>table is "wn_pipe" or "wn_pst";
     public static string[] IdentityFields(string table)=>IsLink(table)?["us_node_id","ds_node_id","link_suffix"]:IsNode(table)?["node_id"]:table=="wn_pump"?["id"]:["curve_id"];
     public static ImportPlan Build(byte[] source, bool nativeUnitsAndCrsVerified=false)
@@ -50,6 +51,7 @@ public static class TypedCsvPreflight
         {
             lineNo++; if(line.Length>1024*1024) throw new InvalidDataException("CSV line exceeds 1 MiB.");
             if(line.Length==0)continue;
+            if(lineNo==1 && line.StartsWith(ModelContext.Prefix,StringComparison.Ordinal)) { _=ModelContext.Read(source); continue; }
             if(line.StartsWith("## table=",StringComparison.Ordinal))
             {
                 if(table is not null && header is null) throw new InvalidDataException("Missing table header.");

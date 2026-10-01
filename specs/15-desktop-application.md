@@ -21,7 +21,7 @@ The existing functional requirements remain a future backlog. This module overri
 | ID | Requirement |
 |---|---|
 | P1.1 | Deliver a standalone WPF window with WebView2 and bundled assets. Local inspection must run without the old connector server, PostgreSQL, Docker or Autodesk connectivity. |
-| P1.2 | Extract existing metadata parser/model/interface code into a reusable C# library consumed by both desktop and server. Preserve parser behaviour in this phase. |
+| P1.2 | Extract existing metadata parser/model/interface code into a reusable C# library consumed by the desktop application. Preserve parser behaviour in this phase. |
 | P1.3 | Display source name/version, request ID, checksum, file size, recognized node/link counts, parse errors and coverage warnings. Never label local inspection as upload, import or complete fidelity validation. |
 | P1.4 | Bind the local HTTP bridge to `127.0.0.1` on an available dynamic port. Authenticate with an unpredictable ephemeral session credential, distinct from Autodesk tokens. Reject foreign browser origins, development identity headers and unexpected hosts. |
 | P1.5 | Store session bootstrap and local data under restricted current-user/session application data. Same-user processes are within the trust boundary. Do not expose the bearer credential to page JavaScript, URLs or logs. |
@@ -38,8 +38,8 @@ The existing functional requirements remain a future backlog. This module overri
 - [Desktop project](../connector/src/Connector.Desktop/Connector.Desktop.csproj): WPF application lifecycle and WebView2 inspection screen.
 - [Bridge](../connector/src/Connector.Desktop.Bridge/DesktopBridge.cs): local HTTP, session auth, capabilities, export receipt and activation.
 - [Inbox](../connector/src/Connector.Desktop.Bridge/ExportInbox.cs): bounded receive, checksum, conflict detection and saved inspection results.
-- [Core](../connector/src/Connector.Core/Connector.Core.csproj): four parser/model/interface files moved from the API project. Existing namespace retained to avoid unrelated caller changes.
-- [Ruby action](../plugins/infoworks-wspro/export_to_desktop.rb): independent local action; existing server upload scripts remain intact.
+- [Core](../connector/src/Connector.Core/Connector.Core.csproj): parser/model/interface files moved from the former API project; namespace renamed to Connector.Core.Metadata on 2026-09-29 after the server was removed.
+- [Ruby action](../plugins/infoworks-wspro/export_to_desktop.rb): independent local action. The legacy server upload/download scripts were removed on 2026-09-29.
 - [Run guide](../connector/src/Connector.Desktop/README.md): runtime prerequisites and operator steps.
 
 This local JSON inbox is not the future durable cloud-operation journal. SQLite selection, cloud retries, migration, identity mapping and shared team-state authority remain separate design work.

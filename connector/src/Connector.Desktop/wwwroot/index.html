@@ -7,12 +7,12 @@
 <link rel="stylesheet" href="dashboard.css"><script src="autodesk.js" defer></script><script src="preparation.js" defer></script><script src="upload-popup.js" defer></script><script src="retrieval.js" defer></script><script src="dashboard.js" defer></script>
 </head>
 <body>
-<header><h1>ACC Water Connector</h1><span class="tag">Desktop · Phase 2</span></header>
+<header><h1>ACC Water Connector</h1><span class="tag">Desktop</span></header>
 <main>
 <section class="card">
 <h2>Local network inspection</h2>
 <p>Export a network using the WS Pro desktop toolbar action, or select an existing export.</p>
-<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Autodesk connection is available below for read-only access checks.</p>
+<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Connect Autodesk below to publish to ACC or load a published model.</p>
 <button id="choose" class="btn primary">Select CSV / INP export</button>
 <p id="status" role="status" aria-live="polite">Ready to receive an export from WS Pro.</p>
 </section>
@@ -30,7 +30,7 @@
 </section>
 <div id="autodesk-home"></div><section class="card" id="autodesk">
 <h2>Choose ACC destination</h2>
-<p class="muted">Connect an APS desktop/public-client app to browse ACC. Publishing requires extra Autodesk consent and destination confirmation. Download is not enabled yet. Local inspection works without signing in.</p>
+<p class="muted">Connect an APS desktop/public-client app to browse ACC. Publishing requires extra Autodesk consent and destination confirmation. Local inspection works without signing in.</p>
 <details><summary>Account connection settings</summary>
 <label class="setting">APS Client ID <input id="client-id" autocomplete="off" maxlength="256" placeholder="Public-client app ID — no secret"></label>
 <label class="setting">Registered callback URL <input id="redirect-uri" autocomplete="off" value="http://localhost:49157/oauth/callback"></label>
@@ -85,15 +85,21 @@
 <p class="muted">Only connector .publication.json records are listed. Their contents and associated source are checked automatically when opening. Approval is not verified.</p>
 <p id="r-warning" class="warning" role="status"></p>
 <button id="r-open" class="btn primary" disabled>Open in WS Pro</button>
+<button id="r-recheck-context" class="btn" data-retrieval hidden>Verify settings again</button>
+<p id="r-context-status" role="status"></p>
+<p id="r-open-message" role="alert" aria-live="assertive"></p>
 <p>Download, validation and target checks run automatically. You will confirm before any import.</p>
-<details id="r-technical"><summary>Opening details</summary>
+<details id="r-technical" hidden><summary>Troubleshooting details</summary>
 <p id="r-selected" role="status"></p>
-<p id="r-download-result" role="status"></p><div id="r-preflight-result" role="status"></div><p id="r-target-result" role="status"></p></details><details id="r-context"><summary>Source units and coordinates (when requested)</summary><fieldset><legend>Confirm source and target context</legend>
-<p>CSV field names are matched automatically to the installed WS Pro schema for nodes, fixed heads, reservoirs, pipes, pumps, pump stations and curve definitions. Structured records require a new export made with the updated script. Old object-description cells cannot be restored. No unit or coordinate conversion is performed.</p>
-<label class="setting">Native-unit evidence <input id="r-units" maxlength="512" placeholder="Verified native source and target units, including pipe diameter" /></label>
-<label class="setting">Coordinate-system evidence <input id="r-crs" maxlength="512" placeholder="Matching source/target CRS and elevation datum" /></label>
-<label><input type="checkbox" id="r-evidence" /> I verified these units and coordinate systems for this exact source and target.</label>
-
+<p id="r-download-result" role="status"></p><div id="r-preflight-result" role="status"></div></details><details id="r-context" hidden><summary>Confirm model settings to continue</summary><fieldset><legend>Confirm source and target context</legend>
+<p id="r-context-description">Confirm that the original model and this empty target use the same units and coordinate reference. Coordinates and elevations will be copied unchanged; this does not assign a projection in WS Pro.</p>
+<div id="r-context-evidence">
+<label class="setting">Units (optional for native WS Pro exports)<input id="r-units" maxlength="512" placeholder="Matching native units, including elevation and pipe diameter" /></label>
+<label class="setting">Coordinate reference (optional for native WS Pro exports)<input id="r-crs" maxlength="512" placeholder="Shared local grid or named CRS, and elevation reference" /></label>
+</div>
+<label><input type="checkbox" id="r-evidence" /> I have verified that this source and target use matching units, coordinate grid, origin, scale and elevation reference.</label>
+<p><label><input type="checkbox" id="r-remember-context" checked /> Remember for this exact source and target on this computer.</label></p>
+<p class="muted">If settings change in WS Pro, use Verify settings again. Saved confirmation does not measure or change the model settings.</p>
 </fieldset></details><p id="r-import-result" role="status"></p>
 <button id="close-retrieval" class="btn">Close request</button>
 </dialog>

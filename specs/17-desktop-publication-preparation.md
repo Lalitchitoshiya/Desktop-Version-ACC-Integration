@@ -23,7 +23,7 @@ Phase 2A provides public-client PKCE sign-in and read-only ACC discovery. User s
 
 ## Acceptance
 
-Automated checks: valid CSV/INP packages; exact source hashes; persisted report; modified/missing source; source needing attention; missing coordinates/endpoints; duplicate IDs; nonfinite values; cancellation; package checksums; retained supported properties; no silently missing entities. WPF smoke: select/prepare fixture, show result without live cloud access. Build the legacy server after moving shared code to ensure it still resolves the same types.
+Automated checks: valid CSV/INP packages; exact source hashes; persisted report; modified/missing source; source needing attention; missing coordinates/endpoints; duplicate IDs; nonfinite values; cancellation; package checksums; retained supported properties; no silently missing entities. WPF smoke: select/prepare fixture, show result without live cloud access.
 
 Manual: run the desktop export script, compare counts/warnings, prepare, inspect local package, restart and revisit. Toolbar configuration stays queued.
 

@@ -365,3 +365,129 @@ Before an import job exists, the authenticated owner-scoped GET import-job endpo
 
 ### Empty structured fields
 A structure with a verified zero length is serialized as an explicit empty structure even when child metadata is unavailable. The importer may accept this empty structure without child metadata, retaining its existing writability, transaction and readback checks. Populated structures still require child metadata; no records may be silently discarded. Export serialization failure occurs before desktop handoff and must explicitly distinguish this failed request from any earlier prepared upload.
+
+
+### Minimal picker UI (2026-09-24)
+Normal opening displays selection controls and Open in WS Pro. Technical details are hidden unless actual data blockers occur. Empty-field exclusions are recorded in the local preflight.json instead of rendered in the popup. Missing verified units/CRS reveals a compact conditional settings confirmation, not an apparent import failure. No automatic metadata matching is claimed: current exports lack that metadata, and reliable source/target coordinate access remains to be implemented and validated. Existing checks and final import confirmation remain enforced.
+
+
+### Native context and completion qualification (2026-09-24)
+Fresh exports carry a bounded first-line `## cctech-context=` base64 JSON record with unitMode `wspro-native`. Coordinate system and elevation datum remain unknown unless explicitly configured per exact database/network identity in `%LOCALAPPDATA%/CCTech/AccWaterConnectorDesktop/model-contexts.json`. Profiles require coordinateSystem, elevationDatum, profileRevision and target (databaseGuid, networkType, networkId). This is deployment-supplied evidence, not an automatic reading of GeoPlan projection. Profile changes must accompany any actual coordinate-setting change. No profiles are provisioned with guessed values. Older exports still need manual evidence or re-export.
+
+Exact matching nonempty source/target profiles allow the normal evidence form to be skipped. Live target reports refresh the profile at every pre-import target check. Mismatches retain manual review. Existing final confirmation and transactional checks remain.
+
+The importer reads back geometry and supported properties again after commit. Mismatch after commit reports OutcomeUnknown and never retries or attempts rollback. Terminal import results disable Open. Ruby exits for blocked/cancelled as well as completed import jobs; the arbitrary 15-minute picker wait is removed so the request owner controls its lifetime. Connection errors still terminate the action.
+
+Live acceptance remains incomplete: native computer-use transport was unavailable during implementation. D2 is the user-designated empty target; source/target projection and height datum are not yet confirmed. `wspro-capabilities.json` records read-only refresh/coordinate method names from the installed runtime; no guessed UI API is invoked. Automatic GeoPlan refresh is pending verified runtime support. No actual WS Pro rows have been written by this implementation session.
+
+
+### Compatible target curve definitions
+An import target must contain no network objects. Existing `wn_valve_curve` and
+`wn_prd_curve` definitions are permitted only after full readable content inspection.
+The Ruby snapshot fingerprints all fields and ordered structured points, sorted by
+curve ID; the desktop rejects a changed baseline throughout preparation and claim.
+Source definitions match by table and ID, then by destination-typed contents:
+identical definitions are reused, missing definitions created, conflicts block with
+table, ID and differing field names. Populated target-only fields are conflicts.
+Built-in definitions (`user_defined=false`) may have empty point collections.
+Other original target definitions remain untouched. Qualification rollback and
+failure rollback must restore the exact original baseline, not an empty database.
+Final verification checks source rows and preservation of all original curves;
+created and reused counts together equal verified source counts. Blockers appear
+beside Open in WS Pro; detailed reports remain available for troubleshooting.
+Mock tests do not establish live WS Pro acceptance. D5 live validation is pending.
+
+
+### Saved source/target context confirmation
+When captured source and live target profiles match, the connector proceeds with
+its existing automatic context check. Known unit/CRS/datum conflicts always block.
+If metadata is incomplete, the Open popup offers one explicit compatibility
+confirmation. Native WS Pro exports do not require typed technical evidence; the
+user must verify matching units, grid/origin/scale and elevation reference first.
+This records an attestation, not measured settings; it never assigns a projection
+or transforms coordinates. Non-native/legacy files still require descriptive evidence.
+A remembered attestation is stored locally under `model-context-confirmations`,
+bound to SHA-256 of the source, target database/type/ID, both captured contexts,
+and Autodesk user/application. It is never shared across changed source bytes,
+targets, profiles or accounts. The exact binding is rechecked before preparation
+and before/after final confirmation. A stale checkbox cannot authorize another file.
+Use **Verify settings again** after any external WS Pro setting changes: missing
+live projection access means those changes cannot always be detected automatically.
+Existing named network profiles in `model-contexts.json` continue to be included
+in new exports by the Ruby helper. Generic pair confirmations are deliberately not
+promoted to named export profiles: they do not establish a CRS or datum name.
+This change does not itself confirm D6 settings or complete a live import.
+
+
+### Uncertain rollback diagnostics
+Import failures retain stage/table/key/field, original exception, rollback exception,
+pre-import table baseline and read-only post-failure snapshot in the local Ruby result.
+The desktop receives a bounded actionable message and preserves OutcomeUnknown.
+`inspect_import_target.rb` reads the active target and compares table counts and
+original curve fingerprints with matching unresolved journals. It writes only a
+local diagnostic report; it never commits, rolls back, deletes rows, clears locks
+or authorizes a retry. Matching observations do not establish all transaction state
+or recover exception details discarded by an older build. Live investigation needed.
+
+
+### Net2 transfer-node support
+`wn_transfer_node` is supported as a distinct node type, requiring `node_id`, `x`,
+`y` and `z`. Its IDs participate in cross-type uniqueness and pipe/station endpoint
+validation. Installed WS Pro schema matching validates additional populated scalar
+values and flags. Transfer nodes are created before dependent links and included
+in read-back/count checks, qualification rollback and failure rollback. Original
+compatible target curve definitions remain preserved. Unsupported populated fields
+still block; no fields are silently discarded to imitate the older web importer.
+
+Acceptance fixture: `D8.source (desktopN2).csv` has 34 ordinary nodes, one transfer
+node (ID 1), one tank, 40 pipes and 14 curve definitions. Pipe ID 1 connects 1 to 2.
+Source validation must no longer report unsupported transfer tables or missing
+endpoints. Unit/coordinate confirmation remains independent. This change does not
+recover Net2 demand patterns, transfer inflow schedules or water-quality settings
+absent from the CSV, and does not establish complete simulation equivalence.
+
+Manual check: after rebuilding, fully restart WS Pro to reload Ruby helpers. Use a
+separate empty test network (not the unresolved D6 target), run `open_from_acc.rb`,
+select the D8 publication/version and complete context/final confirmation. Verify
+34 nodes + 1 transfer node + 1 tank and 40 pipes, supported properties and unchanged
+reused curves. Keep WS Pro and connector open. If an import becomes OutcomeUnknown,
+inspect the local diagnostic before any retry; do not clear its journal.
+
+
+### WS Pro UI transactions and Ruby garbage collection (2026-09-29)
+In the WS Pro 2026 UI (not WSProExchange), a Ruby garbage collection while a network
+transaction is open ends that transaction and discards its rows; subsequent writes
+fail with "objects may only be added/updated when a transaction is active" and
+rollback reports "no active transaction". Failure points are therefore random and
+depend on allocation volume (HTTP polling, JSON, read-back). Evidence: `transaction_probe.rb`
+in the UI failed on forced `GC.start` after one row and on per-row HTTP after 15 rows;
+`replay_plan_probe.rb` replaying the D8 plan without the connector failed at row 1.
+The same plan commits under WSProExchange.
+
+The importer therefore runs a full collection immediately before each
+`transaction_begin` and keeps GC disabled until that transaction is rolled back or
+committed (including failure rollbacks), then restores the previous GC state. No
+explicit GC may run inside a transaction. Memory is bounded by the existing 100,000-row
+limit. Mock checks assert GC is paused during every transaction write and resumed
+afterwards; UI acceptance uses the `fix_importer_like_gc_paused` probe trial and a
+fresh D8 import after restarting WS Pro to reload helpers.
+
+Live result (2026-09-29, WS Pro 2026 UI, after the GC fix): Load from ACC of the D8
+publication into new empty network D14 (request 5848e5a6-7983-4e18-a40c-4f529f95b132)
+reported Committed with 90 verified rows: created 1 transfer node, 34 nodes,
+1 reservoir, 40 pipes; reused 6 valve and 8 PRD curves. Persistence after save/reopen
+is recorded separately. Earlier D6/D9 OutcomeUnknown journals remain unresolved (Step 7).
+
+
+### Protocol cleanup (2026-09-29)
+- Capabilities now return only the flags Ruby reads: `retrievalHandoff`, `retrievalTargetCheck`
+  and `retrievalImportProtocol` (all true). `localInspection`, `maxBytes`, `accConnected` and the
+  obsolete `retrievalImport=false` were removed. `open_from_acc.rb` reuses the capabilities
+  fetched during connection instead of requesting them twice.
+- `GET /desktop/v1/exports/{id}` and `GET /desktop/v1/retrievals/{id}` were removed; no Ruby
+  script used them. Receipts remain owner-checked inside the desktop process.
+- The import-job poll no longer accepts an empty body; only literal `null` means "no job yet".
+  An empty or malformed body fails without writes.
+- `ImportPlan.ImportEnabled` was removed; import authority is the per-job confirmation and claim.
+- Semicolon-separated numeric arrays are still parsed: desktop exports before `CCTECH_JSON_V1`
+  used that form and such publications remain in ACC.

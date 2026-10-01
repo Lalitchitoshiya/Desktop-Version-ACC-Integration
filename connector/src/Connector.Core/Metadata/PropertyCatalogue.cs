@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Connector.Api.Metadata;
+namespace Connector.Core.Metadata;
 
 /// <summary>
 /// Display metadata for WS Pro columns carried through to the ACC property palette

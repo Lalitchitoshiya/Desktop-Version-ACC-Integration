@@ -13,7 +13,7 @@ Confirmed repository: `D:\ACC integration for desktop version`. The user selecte
 | Desktop 2 — Autodesk access and publication | Account setup, accessible project/model selection, stable source-item lineage, recoverable source/companion upload and Viewer. | Supported public-client API access and cloud recovery/fidelity evidence. No client secrets embedded in the app. |
 | Desktop 3 — Retrieval and import | Select exact source version, download, confirm WS Pro target, correlate Ruby import and report omissions/errors. | Correct version/target routing and validated supported properties. |
 | Desktop 4 — Shared collaboration | Validate/implement shared catalogue, permission, approval, checkout and audit mechanisms. | Independent desktop discovery, permission enforcement and concurrent-action tests. Any scope exclusion needs an explicit decision. |
-| Desktop 5 — Distribution and migration | Signed installer, prerequisites, support matrix, upgrades, server-data migration rehearsal and rollback. | Clean-machine acceptance and verified historical mappings before separate server retirement. |
+| Desktop 5 — Distribution and migration | Signed installer, prerequisites, support matrix, upgrades. | Clean-machine acceptance. (The legacy hosted server, Connector.Api, was retired and removed on 2026-09-29.) |
 
 Autodesk/API and shared-state feasibility can be investigated alongside local development. Existing collaboration requirements remain; separate local databases cannot substitute for shared authority. Local JSON receipts are an initial inspection store, not the future cloud-operation journal. Phase 1's 64 MiB guard does not establish the inherited 2 GB target.
 

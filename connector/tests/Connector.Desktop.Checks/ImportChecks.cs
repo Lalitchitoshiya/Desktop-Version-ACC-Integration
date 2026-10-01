@@ -63,6 +63,7 @@ internal static class ImportChecks
   var result=new ImportOutcome(job.JobId,claim.ClaimId!.Value,"Committed",counts,counts,3,null);
   await Reject(()=>inbox.SubmitImportResultAsync(id,"owner",result with {Rows=0},default),"Zero-row commit rejected");
   await Reject(()=>inbox.SubmitImportResultAsync(id,"owner",result with {ClaimId=Guid.NewGuid()},default),"Wrong result claim rejected");
+  await Reject(()=>inbox.SubmitImportResultAsync(id,"owner",result with {Reused=new Dictionary<string,int>{{"wn_node",1}}},default),"Cannot report network objects as reused curves");
   await inbox.SubmitImportResultAsync(id,"owner",result,default);
   await inbox.SubmitImportResultAsync(id,"owner",result,default);
   Check((await inbox.GetImportAsync(id,"owner",default))!.State=="Committed","Exact result retry is idempotent");
