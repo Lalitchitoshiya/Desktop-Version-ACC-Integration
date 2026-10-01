@@ -1,0 +1,24 @@
+IWTDB002
+#Children,1,(1829)
+#Parent,1,2817
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Catchment Group,1,11
+Comment,1,"EPANET Example Network 2\r\nExample of modeling a 55-hour fluoride tracer study.\r\nMeasured fluoride data is contained in the file Net2-FL.dat\r\nand should be registered with the project to produce a\r\nCalibration Report (select Calibration Data from the Project\r\nmenu).\r\n"
+CreationGUID,1,{6B7BBA1B-57CD-4E73-8EF3-AA5FCC6F76A5}
+Hidden,0,
+ID,1,7
+ModificationGUID,1,{6B7BBA1B-57CD-4E73-8EF3-AA5FCC6F76A5}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,Net2
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+WhenArchived,0,
+WhenCreated,1,46290.71523148
+WhenModified,1,46290.71523148
+WhenRecycled,0,
+hotlinks,0,

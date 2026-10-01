@@ -1,0 +1,24 @@
+IWTDB002
+#Children,1,(3111)
+#Parent,1,174
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Comment,0,
+CreationGUID,1,{C014FF34-94AD-452D-8478-D63C3863D3D1}
+Hidden,0,
+ID,0,
+ModificationGUID,1,{C014FF34-94AD-452D-8478-D63C3863D3D1}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,D10
+Parent,0,
+RecycleParent,1,0
+RecycleParentType,1,24
+RecycledBy,1,Lalit Chitoshiya
+Status,0,
+WhenArchived,0,
+WhenCreated,1,46294.52594907
+WhenModified,1,46294.52594907
+WhenRecycled,1,46294.52635417
+hotlinks,0,

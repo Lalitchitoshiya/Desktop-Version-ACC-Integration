@@ -1,0 +1,24 @@
+IWTDB002
+#Children,1,"(6439,6695,6951,7207)"
+#Parent,1,0
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Comment,0,
+CreationGUID,1,{DECD57DD-A285-44AC-812A-CA6BC5640EC9}
+Hidden,0,
+ID,0,
+ModificationGUID,1,{DECD57DD-A285-44AC-812A-CA6BC5640EC9}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,D18FromACC
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+Status,0,
+WhenArchived,0,
+WhenCreated,1,46294.65837963
+WhenModified,1,46294.65837963
+WhenRecycled,0,
+hotlinks,0,

@@ -1,0 +1,24 @@
+IWTDB002
+#Children,1,(2597)
+#Parent,1,5889
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Catchment Group,1,23
+Comment,1,"EPANET Example Network 1\r\nA simple example of modeling chlorine decay. Both bulk and\r\nwall reactions are included.\r\n"
+CreationGUID,1,{5677C69D-D745-4B77-AE0B-9D73C25A8C2D}
+Hidden,0,
+ID,1,10
+ModificationGUID,1,{5677C69D-D745-4B77-AE0B-9D73C25A8C2D}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,Net1
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+WhenArchived,0,
+WhenCreated,1,46294.63468750
+WhenModified,1,46294.63468750
+WhenRecycled,0,
+hotlinks,0,
