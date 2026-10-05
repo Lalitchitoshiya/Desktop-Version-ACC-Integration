@@ -7,6 +7,9 @@ let cloudCanPublish = false;
 let cloudDestination = null;
 let publicationRequest = null;
 let publicationPrepared = false;
+// Set once the selected package is published; the Publish button is then replaced by a badge.
+let publishedView = false;
+let currentFolderName = '';
 function cloudCommand(action, fields = {}) {
   window.chrome.webview.postMessage(JSON.stringify({ action, ...fields }));
 }
@@ -26,8 +29,30 @@ function cloudControls() {
   if (!publicationPrepared) needed.push('Prepare the model successfully.');
   if (!cloudCanPublish) needed.push('Sign in with publishing permission.');
   if (!cloudDestination) needed.push('Select an ACC account, project and folder; wait for folder contents to load.');
-  cloud('publication-prerequisites').textContent = needed.length ? needed.join(' ') : 'Ready to publish to the selected folder. You will review the destination before upload.';
+  cloud('publication-prerequisites').textContent = publishedView ? ''
+    : needed.length ? needed.join(' ') : 'Ready to publish to the selected folder. You will review the destination before upload.';
   window.dispatchEvent(new Event('upload-state'));
+}
+// Show the Publish button again when the user picks another model, folder or name.
+function resetPublishedView() {
+  if (!publishedView) return;
+  publishedView = false;
+  cloud('publish-package').hidden = false; cloud('publish-done').hidden = true;
+  cloud('publish-status').hidden = true; cloud('publish-status').textContent = '';
+  cloud('autodesk-message').hidden = false; cloud('publication-result').replaceChildren(); cloud('cloud-selection').hidden = false;
+  cloudControls();
+}
+function showPublished(publication) {
+  publishedView = true;
+  cloud('publish-package').hidden = true; cloud('publish-done').hidden = false;
+  cloud('publish-status').hidden = false; cloud('autodesk-message').hidden = true;
+  const version = (publication.files.find(f => f.name.endsWith('.publication.json'))?.versionId ?? '').match(/version=(\d+)/)?.[1];
+  const result = cloud('publication-result'); result.replaceChildren();
+  const summary = document.createElement('p');
+  summary.textContent = publication.modelName + ' saved to ' + (currentFolderName || 'the selected folder') + (version ? ' as version ' + version + '.' : '.');
+  result.append(summary);
+  cloud('cloud-selection').hidden = true;
+  cloudControls();
 }
 function emptySelect(id, placeholder) {
   const option = document.createElement('option'); option.value = ''; option.textContent = placeholder;
@@ -35,7 +60,7 @@ function emptySelect(id, placeholder) {
 }
 function clearContents() {
   cloudDestination = null; cloudControls();
-  cloud('cloud-contents').replaceChildren(); cloud('cloud-selection').textContent = '';
+  cloud('cloud-contents').replaceChildren(); cloud('cloud-contents-table').hidden = true; cloud('cloud-selection').textContent = '';
 }
 function clearCloud() {
   emptySelect('cloud-hub', 'Select an ACC account');
@@ -58,10 +83,11 @@ cloud('enable-publishing').onclick = () => cloudCommand('connect-publish');
 cloud('translation-status').onclick = () => cloudCommand('translation');
 cloud('publish-package').onclick = () => cloudCommand('publish', { requestId: publicationRequest, modelName: cloud('publication-name').value, hubId: cloud('cloud-hub').value, projectId: cloud('cloud-project').value, folderId: cloudDestination });
 window.addEventListener('inspection-selected', event => {
-  publicationRequest = event.detail.requestId; publicationPrepared = false;
+  publicationRequest = event.detail.requestId; publicationPrepared = false; resetPublishedView();
   cloud('publication-name').value = event.detail.name.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) || 'WaterNetwork';
   cloudControls();
 });
+cloud('publication-name').addEventListener('input', resetPublishedView);
 cloud('disconnect-autodesk').onclick = () => cloudCommand('disconnect');
 cloud('cancel-autodesk').onclick = () => cloudCommand('cancel');
 cloud('load-hubs').onclick = () => { clearCloud(); cloudCommand('hubs'); };
@@ -74,6 +100,7 @@ cloud('cloud-project').onchange = () => {
   if (cloud('cloud-project').value) cloudCommand('folders', { hubId: cloud('cloud-hub').value, projectId: cloud('cloud-project').value });
 };
 function browseFolder(id, name) {
+  resetPublishedView(); currentFolderName = name;
   clearContents(); cloud('cloud-selection').textContent = 'Folder: ' + name;
   cloudCommand('contents', { projectId: cloud('cloud-project').value, folderId: id });
 }
@@ -92,17 +119,23 @@ window.chrome.webview.addEventListener('message', event => {
     publicationPrepared = data.report?.state === 'Prepared'; cloudControls();
   }
   if (data.type === 'publication-result' && data.publication) {
-    const result = cloud('publication-result'); result.replaceChildren();
-    const add = value => { const p = document.createElement('p'); p.textContent = value; result.append(p); };
-    add('Publication: ' + data.publication.state + ' / Translation: ' + data.publication.translation);
-    add('Model: ' + data.publication.modelName + ' / Folder: ' + data.publication.target.folderId);
-    for (const file of data.publication.files) add(file.name + ': ' + (file.versionId ?? 'Not committed'));
+    if (data.publication.state === 'Published') showPublished(data.publication);
+    else {
+      // Partial or needs reconciliation: keep the Publish / Resume button available.
+      resetPublishedView();
+      const result = cloud('publication-result'); result.replaceChildren();
+      const p = document.createElement('p'); p.className = 'warning';
+      p.textContent = 'Publication ' + data.publication.state.toLowerCase() + '. Click Publish / Resume to this folder to finish it.';
+      result.append(p);
+    }
   }
   if (data.type === 'autodesk-clear') clearCloud();
   if (data.type === 'autodesk-status') {
     cloudConnected = data.account.connected; cloudCanPublish = data.account.canPublish; cloudBusy = data.busy;
     cloud('account-name').textContent = cloudConnected ? 'Connected: ' + (data.account.displayName ?? 'Autodesk account') : 'No Autodesk account connected';
-    cloud('autodesk-message').textContent = data.message;
+    // After publishing, status messages appear under the Published badge instead of at the top.
+    if (publishedView) cloud('publish-status').textContent = data.message;
+    else cloud('autodesk-message').textContent = data.message;
     cloud('client-id').value = data.settings.clientId; cloud('redirect-uri').value = data.settings.redirectUri;
     cloudControls();
   }
@@ -121,23 +154,17 @@ window.chrome.webview.addEventListener('message', event => {
     if (data.kind === 'contents') {
       cloudDestination = data.folderId;
       cloud('cloud-contents').replaceChildren();
-      for (const entry of entries) {
+      // Files already in the folder are not listed; only subfolders, so the user can go deeper.
+      const subfolders = entries.filter(entry => entry.type === 'folders');
+      for (const entry of subfolders) {
         const row = document.createElement('tr');
         const name = document.createElement('td'); name.textContent = entry.name;
-        const type = document.createElement('td'); type.textContent = entry.type;
         const action = document.createElement('td');
-        if (entry.type === 'folders') {
-          const button = document.createElement('button'); button.textContent = 'Open folder'; button.className = 'btn';
-          button.setAttribute('data-working', ''); button.onclick = () => browseFolder(entry.id, entry.name); action.append(button);
-        } else {
-          action.textContent = 'Read-only';
-        }
-        row.append(name, type, action); cloud('cloud-contents').append(row);
+        const button = document.createElement('button'); button.textContent = 'Open folder'; button.className = 'btn';
+        button.setAttribute('data-working', ''); button.onclick = () => browseFolder(entry.id, entry.name); action.append(button);
+        row.append(name, action); cloud('cloud-contents').append(row);
       }
-      if (entries.length === 0) {
-        const row = document.createElement('tr'); const cell = document.createElement('td');
-        cell.colSpan = 3; cell.textContent = 'No accessible contents returned.'; row.append(cell); cloud('cloud-contents').append(row);
-      }
+      cloud('cloud-contents-table').hidden = subfolders.length === 0;
       cloudControls();
     }
   }

@@ -54,7 +54,7 @@ internal static class DesktopUiChecks
                     var css = await browser.ExecuteScriptAsync("getComputedStyle(document.querySelector('header')).backgroundColor === 'rgb(11, 31, 58)'");
                     if (css != "true") throw new Exception("Bundled styling did not load.");
 
-                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('preparation-result').textContent.includes('Prepared locally - not uploaded to ACC')") == "true");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('preparation-result').textContent.includes('Ready to publish')") == "true");
                     if (await browser.ExecuteScriptAsync("document.getElementById('publish-package').disabled && document.getElementById('enable-publishing') !== null") != "true")
                         throw new Exception("Publication must remain disabled without authorization and destination.");
                     if (await browser.ExecuteScriptAsync("document.getElementById('publication-prerequisites').textContent.includes('publishing permission') && document.getElementById('publication-prerequisites').textContent.includes('folder')") != "true")
@@ -72,12 +72,12 @@ internal static class DesktopUiChecks
                         throw new Exception("Queued exports replaced the active model.");
                     await WaitFor(async () => await browser.ExecuteScriptAsync("!document.getElementById('close-upload').disabled") == "true");
                     await browser.ExecuteScriptAsync("document.getElementById('close-upload').click()");
-                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('upload-model').textContent === 'Queued network' && document.getElementById('preparation-result').textContent.includes('Prepared locally') && !document.getElementById('close-upload').disabled") == "true");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('upload-model').textContent === 'Queued network' && document.getElementById('preparation-result').textContent.includes('Ready to publish') && !document.getElementById('close-upload').disabled") == "true");
                     await browser.ExecuteScriptAsync("document.getElementById('close-upload').click()");
                     await WaitFor(async () => await browser.ExecuteScriptAsync("!document.getElementById('upload-dialog').open && document.getElementById('autodesk').parentElement.tagName === 'MAIN'") == "true");
                     var beforeReopen = Directory.GetDirectories(Path.Combine(workspace.Root, "packages")).Length;
                     await browser.ExecuteScriptAsync("document.getElementById('open-upload').click()");
-                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('upload-dialog').open && document.getElementById('preparation-result').textContent.includes('Prepared locally')") == "true");
+                    await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('upload-dialog').open && document.getElementById('preparation-result').textContent.includes('Ready to publish')") == "true");
                     if (Directory.GetDirectories(Path.Combine(workspace.Root, "packages")).Length != beforeReopen)
                         throw new Exception("Reopening must reuse the existing prepared package.");
                     await browser.ExecuteScriptAsync("document.getElementById('close-upload').click()");
@@ -209,7 +209,7 @@ internal static class DesktopUiChecks
                     await Task.Delay(100); // Dispatch the receipt before the WPF window is loaded.
                     window.Show();
                     browser = (WebView2)window.FindName("Browser");
-                    await WaitFor(async () => browser.CoreWebView2 is not null && await browser.ExecuteScriptAsync("document.getElementById('upload-dialog')?.open && document.getElementById('upload-model').textContent === 'Startup export' && document.getElementById('preparation-result').textContent.includes('Prepared locally')") == "true");
+                    await WaitFor(async () => browser.CoreWebView2 is not null && await browser.ExecuteScriptAsync("document.getElementById('upload-dialog')?.open && document.getElementById('upload-model').textContent === 'Startup export' && document.getElementById('preparation-result').textContent.includes('Ready to publish')") == "true");
                     await WaitFor(async () => await browser.ExecuteScriptAsync("!document.getElementById('close-upload').disabled") == "true");
                     await browser.ExecuteScriptAsync("document.getElementById('close-upload').click()");
                     await WaitFor(async () => await browser.ExecuteScriptAsync("document.getElementById('retrieval-dialog').open && document.getElementById('retrieval-target').textContent === 'Startup retrieval'") == "true");

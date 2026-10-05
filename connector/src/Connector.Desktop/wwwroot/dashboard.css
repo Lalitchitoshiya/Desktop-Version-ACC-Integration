@@ -49,3 +49,32 @@ dl { display:grid; grid-template-columns:100px 1fr; gap:8px; margin:16px 0; } dd
 .retrieval-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 #retrieval-dialog select { display: block; width: 100%; padding: 8px; margin-top: 5px; }
 #retrieval-dialog input { box-sizing: border-box; }
+.history-card { padding: 0; }
+.history-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 18px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; text-align: left; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+.history-toggle:hover { color: var(--accent); }
+.history-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.history-toggle .chev { display: inline-block; transition: transform .15s; }
+.history-toggle[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.history-toggle .count { font-weight: 400; letter-spacing: 0; text-transform: none; }
+#history-panel { padding: 0 18px 16px; }
+/* Keep the history bar out of view behind the upload / Load from ACC popups. */
+body:has(dialog[open]) .history-card { visibility: hidden; }
+.history-card #empty { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .history-toggle .chev { transition: none; } }
+.publish-done { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; margin-right: 6px; border-radius: 6px; background: #e2f3ea; color: #1d7a4a; border: 1px solid #1d7a4a; font-weight: 600; }
+.publish-status { margin: 8px 0 0; color: #1d7a4a; }
+/* Explicit display values above would otherwise override the hidden attribute. */
+.publish-done[hidden], .publish-status[hidden] { display: none; }
+/* Upload popup: preparation runs automatically, so hide its technical controls. */
+#preparation-controls h3 { display: none; }
+#upload-dialog #preparation-controls:not(.needs-retry) #prepare-package { display: none; }
+#upload-dialog #cancel-preparation:disabled { display: none; }
+#upload-dialog #preparation-status { display: none; }
+#preparation-controls .label-popup, #upload-dialog #preparation-controls .label-main { display: none; }
+#upload-dialog #preparation-controls .label-popup { display: inline; }
+.summary-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.summary-head h2 { margin-bottom: 0; }
+#summary .meta-chips { margin: 10px 0 14px; }
+/* The ACC destination / publish section is shown only inside the upload popup; in the main
+   window it sits right after #autodesk-home and would only repeat the last upload. */
+#autodesk-home + #autodesk { display: none; }

@@ -12,21 +12,21 @@
 <section class="card">
 <h2>Local network inspection</h2>
 <p>Export a network using the WS Pro desktop toolbar action, or select an existing export.</p>
-<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Connect Autodesk below to publish to ACC or load a published model.</p>
+<p class="muted">Local inspection does not publish to ACC or modify a WS Pro network. Each export opens the Upload to ACC popup, where you sign in and choose the destination.</p>
 <button id="choose" class="btn primary">Select CSV / INP export</button>
 <p id="status" role="status" aria-live="polite">Ready to receive an export from WS Pro.</p>
 </section>
 <section class="card" id="summary" hidden>
-<h2 id="network"></h2>
-<div class="meta-chips"><span class="chip" id="nodes"></span><span class="chip" id="links"></span><span class="chip" id="size"></span></div>
-<dl><dt>Inspection</dt><dd id="state"></dd><dt>Source</dt><dd id="source"></dd><dt>Request</dt><dd id="request"></dd><dt>SHA-256</dt><dd id="hash"></dd></dl>
-<button id="open-upload" class="btn primary">Upload to ACC...</button><div id="preparation-home"></div><div id="preparation-controls"><h3>Prepare publication</h3><button id="prepare-package" class="btn primary">Prepare for ACC</button> <button id="cancel-preparation" class="btn" disabled>Cancel preparation</button><p id="preparation-status" role="status" aria-live="polite"></p><div id="preparation-result"></div></div><h3>Coverage and warnings</h3><ul id="warnings"></ul>
-<p class="muted">Counts describe recognized elements. This is not proof of complete model fidelity, units, or simulation readiness.</p>
+<div class="summary-head"><h2 id="network"></h2><button id="close-summary" class="btn">Close</button></div>
+<div class="meta-chips"><span class="chip" id="nodes"></span><span class="chip" id="links"></span></div>
+<button id="open-upload" class="btn primary">Upload to ACC...</button><div id="preparation-home"></div><div id="preparation-controls"><h3>Prepare publication</h3><button id="prepare-package" class="btn primary"><span class="label-main">Prepare for ACC</span><span class="label-popup">Try again</span></button> <button id="cancel-preparation" class="btn" disabled>Cancel preparation</button><p id="preparation-status" role="status" aria-live="polite"></p><div id="preparation-result"></div>
 </section>
-<section class="card">
-<h2>Recent local inspections</h2>
+<section class="card history-card">
+<button id="history-toggle" class="history-toggle" aria-expanded="false" aria-controls="history-panel"><span class="chev" aria-hidden="true">&#9656;</span> Recent local inspections <span id="history-count" class="count"></span></button>
+<div id="history-panel" hidden>
 <table><thead><tr><th>Network</th><th>Received</th><th>Result</th><th></th></tr></thead><tbody id="history"></tbody></table>
 <p id="empty" class="muted">No exports received yet.</p>
+</div>
 </section>
 <div id="autodesk-home"></div><section class="card" id="autodesk">
 <h2>Choose ACC destination</h2>
@@ -50,15 +50,15 @@
 <label>Project <select id="cloud-project"></select></label>
 <label>Top folder <select id="cloud-folder"></select></label>
 </div>
-<h3>Publish the selected prepared inspection</h3><label>Publication name <input id="publication-name" maxlength="80" placeholder="Stable model name"></label><p class="muted">Reuse this name in the same folder to add versions. Review the local preparation warnings first. A confirmation will show the destination and affected files.</p><button id="publish-package" class="btn primary" data-working disabled>Publish / Resume to this folder</button> <button id="translation-status" class="btn" data-working>Check translation</button><p id="publication-prerequisites" role="status" aria-live="polite"></p><div id="publication-result" aria-live="polite"></div><p id="cloud-warnings" class="warning" role="status"></p><p id="cloud-selection"></p>
-<table><thead><tr><th>Name</th><th>Type</th><th></th></tr></thead><tbody id="cloud-contents"></tbody></table>
+<h3>Publish the selected prepared inspection</h3><label>Publication name <input id="publication-name" maxlength="80" placeholder="Stable model name"></label><p class="muted">Reuse this name in the same folder to add versions. Review the local preparation warnings first. A confirmation will show the destination and affected files.</p><button id="publish-package" class="btn primary" data-working disabled>Publish / Resume to this folder</button><span id="publish-done" class="publish-done" role="status" hidden>&#10003; Successfully published to ACC</span> <button id="translation-status" class="btn" data-working>Check translation</button><p id="publish-status" class="publish-status" role="status" aria-live="polite" hidden></p><p id="publication-prerequisites" role="status" aria-live="polite"></p><div id="publication-result" aria-live="polite"></div><p id="cloud-warnings" class="warning" role="status"></p><p id="cloud-selection"></p>
+<table id="cloud-contents-table" hidden><thead><tr><th>Subfolder</th><th></th></tr></thead><tbody id="cloud-contents"></tbody></table>
 </section>
 
 </main>
 <dialog id="upload-dialog" aria-labelledby="upload-title">
 <div class="upload-heading"><div><h2 id="upload-title" tabindex="-1">Upload model to ACC</h2><p>Choose where to save this model. Preparation runs locally before you publish.</p></div><button id="close-upload" class="btn">Close</button></div>
 <h3 id="upload-model"></h3><p id="upload-counts"></p><p id="upload-queue" role="status"></p>
-<p id="upload-preparation-summary" role="status">Checking local preparation...</p><div id="upload-destination"></div><details id="upload-validation"><summary>Model preparation and warnings</summary><ul id="upload-source-warnings"></ul><div id="upload-preparation"></div></details>
+<p id="upload-preparation-summary" role="status">Checking local preparation...</p><div id="upload-destination"></div><details id="upload-validation"><summary>Model check</summary><ul id="upload-source-warnings"></ul><div id="upload-preparation"></div></details>
 </dialog>
 <dialog id="retrieval-dialog" aria-labelledby="retrieval-title">
 <h2 id="retrieval-title" tabindex="-1">Load from ACC</h2>
