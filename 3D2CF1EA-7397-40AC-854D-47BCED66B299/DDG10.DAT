@@ -1,0 +1,26 @@
+IWTDB002
+#Children,1,()
+#Parent,1,2598
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Comment,0,
+CreatedByIWLive,0,
+CreationGUID,1,{3F5CC87B-6B16-4CBF-A13A-99F84A515975}
+DDG Comment,0,
+Demand Diagram Group,1,10
+DemandVersionGUID,1,8159EA22-E794-43D5-A1EC-3EA7702EAE91
+Hidden,0,
+ID,1,10
+ModificationGUID,1,{FF97AA45-0754-4C14-B321-CC6CAFAB54B8}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,Net1 (EPANET import)
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+WhenArchived,0,
+WhenCreated,1,46294.63468750
+WhenModified,1,46294.63468750
+WhenRecycled,0,
+hotlinks,0,

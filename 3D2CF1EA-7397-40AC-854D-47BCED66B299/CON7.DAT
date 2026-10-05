@@ -1,0 +1,48 @@
+IWTDB002
+#Children,1,()
+#Parent,1,2817
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Branched,0,
+Catchment Group,1,11
+CheckInGUID,0,
+CheckedInByVersion,0,
+CheckedOutBy,0,
+CombinedWith,0,
+Comment,1,"DEMANDS\r\n'Patterns' used in the 'Junctions' & 'Demands' sections imported as 'Demand Profiles'.\r\n2 'Demand Profiles' imported.\r\n2 'Demand Profiles' have been wrapped and may not fit a 7 day cycle.\r\nNODES\r\n34 'Junctions' imported.\r\nTRANSFER NODES\r\n1 'Junctions' imported as 'Transfer Nodes'.\r\nFIXED HEADS\r\nEPANET 'Reservoirs' imported as 'Fixed Heads'.\r\n0 'Reservoirs' imported.\r\nRESERVOIRS\r\n'Tanks' imported as 'Reservoirs'.\r\nSee Help for details of conversion.\r\n1 'Tanks' imported.\r\nPIPES & NON RETURN VALVES\r\n'Pipes' imported as 'Pipes'.\r\n'Pipes' with status CV (Check Valve) imported as 'Non Return Valves'.\r\n40 'Pipes' imported, (including 0 Check Valves).\r\nVALVES\r\n0 'Valves' imported.\r\nPUMPS & PUMP STATIONS\r\n'Pumps' imported as 'Pump Station' containing one 'Pump'.\r\n'Pump' initial speed and/or speed pattern imported to 'Local UPC Script'.\r\n'Pump' modes set to PLAN with pump on.\r\nNB: You may need to set up other pump parameters after importing.\r\n0 'Pumps' imported.\r\nUPC SCRIPTS\r\n'Rules' with actions for 'Pumps' and 'Valves' imported to 'Local UPC Scripts'.\r\n0 'Rules' imported.\r\nRun control data imported.\r\nTimestep set to the 'Hydraulic time step'.\r\n"
+CommitModel,1,1
+Computer,0,
+CreatedByBaselineID,0,
+CreatedByIWLive,0,
+CreationGUID,1,{09A43746-EADA-429B-A934-8FBFFFAE3D97}
+Current,0,
+Default,0,
+DeletedData,0,
+HasResults,0,
+Hidden,0,
+ID,0,
+Locked,0,
+ModificationGUID,1,{09A43746-EADA-429B-A934-8FBFFFAE3D97}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,Net2
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+RipplingUpdatesIDs,0,
+SNBranchID,0,
+SNCommitID,0,
+SNSource,0,
+Source,0,
+UpdatedByVersion,0,
+Validation,0,
+Validation Log,0,
+WhenArchived,0,
+WhenCreated,1,46290.71521991
+WhenModified,1,46290.71521991
+WhenRecycled,0,
+WhenUpdated,0,
+WhenValidated,0,
+hotlinks,0,

@@ -1,0 +1,24 @@
+IWTDB002
+#Children,1,(2085)
+#Parent,1,4865
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Catchment Group,1,19
+Comment,1,"EPANET Example Network 3\r\nExample showing how the percent of Lake water in a dual-source\r\nsystem changes over time.\r\n"
+CreationGUID,1,{4DF2F002-60D2-4F1A-88AA-7E1B1C9776D9}
+Hidden,0,
+ID,1,8
+ModificationGUID,1,{4DF2F002-60D2-4F1A-88AA-7E1B1C9776D9}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,Net3
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+WhenArchived,0,
+WhenCreated,1,46294.57180556
+WhenModified,1,46294.57180556
+WhenRecycled,0,
+hotlinks,0,

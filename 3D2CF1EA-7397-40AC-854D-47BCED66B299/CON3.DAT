@@ -1,0 +1,48 @@
+IWTDB002
+#Children,1,()
+#Parent,1,1025
+#UsedBy,1,()
+#Uses,1,()
+Archive,0,
+Archived,0,
+Branched,0,
+Catchment Group,1,4
+CheckInGUID,0,
+CheckedInByVersion,0,
+CheckedOutBy,0,
+CombinedWith,0,
+Comment,1,"DEMANDS\r\n'Patterns' used in the 'Junctions' & 'Demands' sections imported as 'Demand Profiles'.\r\n1 'Demand Profiles' imported.\r\nNODES\r\n9 'Junctions' imported.\r\nFIXED HEADS\r\nEPANET 'Reservoirs' imported as 'Fixed Heads'.\r\n1 'Reservoirs' imported.\r\nRESERVOIRS\r\n'Tanks' imported as 'Reservoirs'.\r\nSee Help for details of conversion.\r\n1 'Tanks' imported.\r\nPIPES & NON RETURN VALVES\r\n'Pipes' imported as 'Pipes'.\r\n'Pipes' with status CV (Check Valve) imported as 'Non Return Valves'.\r\n12 'Pipes' imported, (including 0 Check Valves).\r\nVALVES\r\n0 'Valves' imported.\r\nPUMPS & PUMP STATIONS\r\n'Pumps' imported as 'Pump Station' containing one 'Pump'.\r\n'Pump' initial speed and/or speed pattern imported to 'Local UPC Script'.\r\n'Pump' modes set to PLAN with pump on.\r\nNB: You may need to set up other pump parameters after importing.\r\n1 'Pumps' imported.\r\n1 'Conditions' for 'Pumps' imported to 'Local UPC Scripts'.\r\nUPC SCRIPTS\r\n'Rules' with actions for 'Pumps' and 'Valves' imported to 'Local UPC Scripts'.\r\n0 'Rules' imported.\r\nRun control data imported.\r\nTimestep set to the 'Hydraulic time step'.\r\n"
+CommitModel,1,1
+Computer,0,
+CreatedByBaselineID,0,
+CreatedByIWLive,0,
+CreationGUID,1,{82344C7C-2672-4962-9FAF-D51EFB103ABB}
+Current,0,
+Default,0,
+DeletedData,0,
+HasResults,0,
+Hidden,0,
+ID,0,
+Locked,0,
+ModificationGUID,1,{82344C7C-2672-4962-9FAF-D51EFB103ABB}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,Net1
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,0,
+RipplingUpdatesIDs,0,
+SNBranchID,0,
+SNCommitID,0,
+SNSource,0,
+Source,0,
+UpdatedByVersion,0,
+Validation,0,
+Validation Log,0,
+WhenArchived,0,
+WhenCreated,1,46289.50597222
+WhenModified,1,46289.50597222
+WhenRecycled,0,
+WhenUpdated,0,
+WhenValidated,0,
+hotlinks,0,

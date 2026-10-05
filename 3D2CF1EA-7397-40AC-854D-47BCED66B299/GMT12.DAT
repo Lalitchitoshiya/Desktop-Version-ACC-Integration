@@ -1,0 +1,57 @@
+IWTDB002
+#Children,1,()
+#Parent,1,3329
+#UsedBy,1,()
+#Uses,1,()
+AllocatedDemandUpdated,0,
+Archive,0,
+Archived,0,
+AssociatedControlCommitID,0,
+AssociatedControlID,0,
+AssociatedDemandDiagramID,0,
+AssociatedLiveDataConfigCommitID,0,
+AssociatedLiveDataConfigID,0,
+Branched,0,
+Catchment Group,1,13
+CheckInGUID,0,
+CheckedInByVersion,0,
+CheckedOutBy,0,
+CombinedWith,0,
+Comment,0,
+CommitModel,1,1
+Computer,0,
+Connected,0,
+CreationGUID,1,{2DE0A83D-F680-482F-9B3C-2F75B34047D6}
+Current,0,
+Default,0,
+DeletedData,0,
+HasResults,0,
+Hidden,0,
+ID,0,
+Locked,0,
+ModificationGUID,1,{2DE0A83D-F680-482F-9B3C-2F75B34047D6}
+ModifiedBy,1,Lalit Chitoshiya
+Name,1,D10
+Parent,0,
+RecycleParent,0,
+RecycleParentType,0,
+RecycledBy,1,Lalit Chitoshiya
+RipplingUpdatesIDs,0,
+RunOnlyIfValidated,0,
+SNBranchID,0,
+SNCommitID,0,
+SNSource,0,
+Source,0,
+UpdatedByVersion,0,
+ValidatedByVersion,0,
+ValidatedWithCheckedInControl,0,
+ValidatedWithDemand,0,
+Validation,0,
+Validation Log,0,
+WhenArchived,0,
+WhenCreated,1,46294.52614583
+WhenModified,1,46294.52614583
+WhenRecycled,1,46294.52635417
+WhenUpdated,0,
+WhenValidated,0,
+hotlinks,0,
