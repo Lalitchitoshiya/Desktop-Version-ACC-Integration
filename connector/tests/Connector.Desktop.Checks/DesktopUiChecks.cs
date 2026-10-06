@@ -176,7 +176,7 @@ internal static class DesktopUiChecks
                     operation=System.Text.Json.JsonSerializer.Deserialize<string>(await browser.ExecuteScriptAsync("retrievalOperation"));
                     browser.CoreWebView2.PostWebMessageAsJson(System.Text.Json.JsonSerializer.Serialize(new {type="retrieval-import-state",requestId=retrieval.RequestId,operationId=operation,jobId=Guid.NewGuid(),state="Committed",expiresAt=DateTimeOffset.UtcNow.AddMinutes(2),blockers=Array.Empty<string>(),result=new {state="Committed",rows=5,message="Import verified."}}));
                     browser.CoreWebView2.PostWebMessageAsJson("""{"type":"autodesk-idle","account":{"connected":true,"displayName":"Fixture user","canPublish":false}}""");
-                    await WaitFor(async()=>await browser.ExecuteScriptAsync("document.getElementById('r-import-result').textContent.includes('5') && !document.getElementById('close-retrieval').disabled") == "true");
+                    await WaitFor(async()=>await browser.ExecuteScriptAsync("document.getElementById('r-import-result').textContent==='✓ Imported' && !document.getElementById('close-retrieval').disabled") == "true");
                     await browser.ExecuteScriptAsync("document.getElementById('r-open').scrollIntoView({block:'center'})");
                     await using(var pickerImage=File.Create(Path.Combine(evidence,"retrieval-picker.png")))
                         await browser.CoreWebView2.CapturePreviewAsync(Microsoft.Web.WebView2.Core.CoreWebView2CapturePreviewImageFormat.Png,pickerImage);

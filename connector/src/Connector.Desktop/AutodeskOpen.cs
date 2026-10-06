@@ -45,7 +45,14 @@ internal sealed partial class AutodeskPanel
         if(Flag("forgetContext"))store.Forget(binding);
         // Discard stale UI evidence on version/target changes. Native metadata is checked first.
         ModelContextConfirmation? confirmation=null;
-        if(sourceContext?.Matches(liveTarget.Context)==true) {
+        // WS Pro export into a WS Pro target: values are native and coordinates are copied
+        // unchanged into an empty network, so no user confirmation is needed. Known
+        // conflicts were rejected above; other sources still ask.
+        var bothNative=sourceContext?.UnitMode=="wspro-native" && liveTarget.Context?.UnitMode=="wspro-native";
+        if(bothNative && sourceContext?.Matches(liveTarget.Context)!=true) {
+            confirmation=new(binding,"Automatic: WS Pro native units in source and target; values copied unchanged.",
+                "Automatic: coordinates and elevations copied unchanged into an empty WS Pro target; no projection assigned.",DateTimeOffset.UtcNow);
+        } else if(sourceContext?.Matches(liveTarget.Context)==true) {
             fields["automaticContext"]=JsonSerializer.SerializeToElement(sourceContext,ExportInbox.Json);
             confirmation=new(binding,"WS Pro native values; export and target profiles match.",sourceContext.CoordinateSystem+"; datum "+sourceContext.ElevationDatum,DateTimeOffset.UtcNow);
         } else {
@@ -73,7 +80,8 @@ internal sealed partial class AutodeskPanel
         fields["unitsEvidence"]=JsonSerializer.SerializeToElement(confirmation.UnitsEvidence);
         fields["crsEvidence"]=JsonSerializer.SerializeToElement(confirmation.CrsEvidence);
         fields["contextBinding"]=JsonSerializer.SerializeToElement(binding);
-        send(new {type="retrieval-context-ready",requestId=id,message="Model settings confirmed for this source and target. Use Verify settings again if the actual WS Pro settings have changed."});
+        if(!bothNative)
+            send(new {type="retrieval-context-ready",requestId=id,message="Model settings confirmed for this source and target. Use Verify settings again if the actual WS Pro settings have changed."});
         current=await retrievals.GetForDesktopAsync(id,ct);
         await HandleImportAsync(WithAction("retrieval-prepare-import"),id,current,user,ct);
         var job=await retrievals.GetImportAsync(id,null,ct);
