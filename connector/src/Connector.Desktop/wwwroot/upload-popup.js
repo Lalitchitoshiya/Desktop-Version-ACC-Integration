@@ -34,7 +34,9 @@ function openUpload(receipt) {
     (receipt.metadata?.network.nodes.total ?? 0) + ' nodes / ' +
     (receipt.metadata?.network.links.total ?? 0) + ' links';
   const warnings = document.getElementById('upload-source-warnings'); warnings.replaceChildren();
-  for (const value of [...(receipt.metadata?.parseWarnings ?? []), ...(receipt.parseError ? [receipt.parseError] : [])]) {
+  // Units/CRS is covered by the short note in the preparation summary, so it is not repeated here.
+  const sourceWarnings = (receipt.metadata?.parseWarnings ?? []).filter(value => !/units\/crs/i.test(value));
+  for (const value of [...sourceWarnings, ...(receipt.parseError ? [receipt.parseError] : [])]) {
     const li = document.createElement('li'); li.textContent = value; warnings.append(li);
   }
   document.getElementById('upload-preparation').append(document.getElementById('preparation-controls'));
@@ -69,14 +71,14 @@ window.chrome.webview.addEventListener('message', event => {
       document.getElementById('upload-preparation-summary').textContent = data.message;
     }
     if (data.type === 'preparation-status' && !data.busy && !publicationPrepared) {
-      document.getElementById('upload-preparation-summary').textContent = preparationBlocker ?? (data.message + ' Open preparation details to review or retry.');
+      document.getElementById('upload-preparation-summary').textContent = preparationBlocker ?? (data.message + ' Open Model check to review or retry.');
       document.getElementById('upload-validation').open = true;
     }
     if (data.type === 'preparation-report' && data.report) {
       preparationBlocker = data.report.state === 'Prepared' ? null
         : 'Preparation blocked: ' + (data.report.blockers?.[0] ?? 'Review the issues below before publishing.');
       document.getElementById('upload-preparation-summary').textContent = data.report.state === 'Prepared'
-        ? 'Model prepared. Review ' + data.report.warnings.length + ' preparation warning(s) below before publishing.'
+        ? 'Model checked and ready to publish.'
         : preparationBlocker;
       if (data.report.state !== 'Prepared') document.getElementById('upload-validation').open = true;
     }

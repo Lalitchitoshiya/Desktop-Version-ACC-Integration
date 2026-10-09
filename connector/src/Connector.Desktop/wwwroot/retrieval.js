@@ -185,6 +185,7 @@ window.chrome.webview.addEventListener('message', event => {
     retrievalImportJob=data.state==='Ready'?data.jobId:null;
     retrievalImportExpiry=Date.parse(data.expiresAt);
     if(data.state==='Blocked') {r('r-technical').hidden=false; r('r-technical').open=true;}
+    if(data.state==='Committed') { r('r-import-result').textContent=r('r-open-message').textContent='✓ Imported'; retrievalControls(); return; }
     r('r-import-result').textContent='Import state: '+data.state+'. '+(data.blockers||[]).join(' ')+' '+(data.result?.message||'')+(data.result?.state==='Committed'?' Verified and committed rows: '+data.result.rows+'. Save and inspect the network in WS Pro.':'');
     r('r-open-message').textContent=r('r-import-result').textContent;
     retrievalControls();

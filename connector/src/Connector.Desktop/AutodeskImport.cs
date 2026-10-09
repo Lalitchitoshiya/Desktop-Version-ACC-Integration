@@ -57,7 +57,7 @@ internal sealed partial class AutodeskPanel
                 PublishStatus("Waiting for Ruby to match CSV names against installed table fields and types and the empty target. No rows are being written.");
                 job=await WaitFor(s=>s!="Preflighting",TimeSpan.FromSeconds(75));
                 Report(job);
-                PublishStatus(job.State=="Ready"?"Source and target checks passed. Preparing the final confirmation...":"Import preparation: "+job.State+". "+string.Join(" ",job.Blockers??[]));
+                PublishStatus(job.State=="Ready"?"Source and target checks passed. Importing...":"Import preparation: "+job.State+". "+string.Join(" ",job.Blockers??[]));
                 return;
             }
             if(!Guid.TryParse(Field("jobId"),out var jobId))throw new AutodeskException("invalid_job","Click Open in WS Pro to check again.");
@@ -67,18 +67,16 @@ internal sealed partial class AutodeskPanel
             _=await retrievals.VerifiedSourceAsync(id,ct);
             var target=await retrievals.CheckTargetAsync(id,selection,source,ct);
             await VerifyContextBinding(target);
-            var plan=JsonSerializer.Deserialize<ImportPlan>(ready.PlanJson,ExportInbox.Json)!;
-            var answer=MessageBox.Show(
-                $"Import {source.ModelName}: {plan.Rows.Length} schema-matched rows?\nSource version: {source.SourceVersionId}\nSHA-256: {source.Sha256}\n\nTarget database: {target.Identity!.DatabaseGuid}\nNetwork: {target.Identity.NetworkType} / {target.Identity.NetworkId}\n\nNative-unit evidence: {ready.UnitsEvidence}\nCRS evidence: {ready.CrsEvidence}\nNo units or coordinate conversion will be performed. You confirm this evidence applies to this exact source and target.\n\nThis first writes and reads back the supported rows in a trial transaction, then rolls back and checks the original target curves are preserved. Only after that succeeds will it repeat the import and commit.\n\nApproval status in ACC has not been verified. Proceed with these WS Pro changes?",
-                "Confirm WS Pro import",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No);
-            if(answer!=MessageBoxResult.Yes){await retrievals.CancelImportAsync(id,CancellationToken.None);Report((await retrievals.GetImportAsync(id,null,CancellationToken.None))!);PublishStatus("Import declined. No rows written.");return;}
+            // Clicking Open in WS Pro is the user's confirmation; the target is re-checked
+            // live (identity, emptiness, settings) immediately before and after this point.
             target=await retrievals.CheckTargetAsync(id,selection,source,ct);
             await VerifyContextBinding(target);
             await retrievals.ConfirmImportAsync(id,jobId,user,settings.ClientId,target,ct);
             PublishStatus("Ruby is qualifying rollback and importing the typed rows. Keep WS Pro and the connector open.");
             var outcome=await WaitFor(s=>s is not ("Confirmed" or "Claimed"),TimeSpan.FromMinutes(10));
             Report(outcome);
-            PublishStatus("WS Pro import: "+outcome.State+". "+(outcome.Result?.Message??(outcome.State=="Committed"?$"{outcome.Result?.Rows} rows verified and committed. Save/check the network in WS Pro.":"No commit was confirmed.")));
+            PublishStatus(outcome.State=="Committed" ? "✓ Imported" :
+                "WS Pro import: "+outcome.State+". "+(outcome.Result?.Message??"No commit was confirmed."));
         }
         catch(Exception e) when(e is OperationCanceledException or TimeoutException)
         {

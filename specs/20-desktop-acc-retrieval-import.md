@@ -491,3 +491,15 @@ is recorded separately. Earlier D6/D9 OutcomeUnknown journals remain unresolved 
 - `ImportPlan.ImportEnabled` was removed; import authority is the per-job confirmation and claim.
 - Semicolon-separated numeric arrays are still parsed: desktop exports before `CCTECH_JSON_V1`
   used that form and such publications remain in ACC.
+
+
+### One-click Open in WS Pro (2026-10-06)
+For a WS Pro-native export loaded into a WS Pro target (both contexts `wspro-native`,
+no known unit/CRS/datum conflict), the settings confirmation is recorded automatically
+("values copied unchanged into an empty WS Pro target") and the native final
+confirmation dialog is removed: clicking **Open in WS Pro** is the user's confirmation.
+Identity/emptiness and context binding are still re-checked live immediately before
+the job is confirmed; the single-use claim, trial rollback, read-back verification and
+OutcomeUnknown protection are unchanged. Legacy or non-native sources still require the
+settings confirmation. A committed import shows "✓ Imported". This supersedes the final
+confirmation requirement in P3.13 and the Step 6 notes for native sources.
