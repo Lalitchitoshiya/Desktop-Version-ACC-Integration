@@ -68,7 +68,10 @@ body:has(dialog[open]) .history-card { visibility: hidden; }
 /* Upload popup: preparation runs automatically, so hide its technical controls. */
 #preparation-controls h3 { display: none; }
 #upload-dialog #preparation-controls:not(.needs-retry) #prepare-package { display: none; }
-#upload-dialog #cancel-preparation:disabled { display: none; }
+#cancel-preparation:disabled { display: none; }
+/* Upload to ACC... sits beside Prepare for ACC in the model card; the popup already is the upload. */
+#upload-dialog #open-upload { display: none; }
+#preparation-result { margin-top: 10px; }
 #upload-dialog #preparation-status { display: none; }
 #preparation-controls .label-popup, #upload-dialog #preparation-controls .label-main { display: none; }
 #upload-dialog #preparation-controls .label-popup { display: inline; }
